@@ -55,6 +55,9 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+          # GITHUB_TOKEN cannot push changes to .github/workflows/*; use the
+          # repo owner's PAT (secret SYNC_TOKEN, repo + workflow scope).
+          token: ${{ secrets.SYNC_TOKEN || github.token }}
           persist-credentials: true
 
       - name: Setup Node.js
@@ -80,7 +83,7 @@ jobs:
             echo "merged=false" >> "$GITHUB_OUTPUT"
           else
             echo "Merging upstream ${UPSTREAM_REPO}@${UPSTREAM_BRANCH} (${UPSTREAM_SHA:0:7}) into ${FORK_BRANCH}..."
-            if ! git merge --no-edit -m "Merge upstream ${UPSTREAM_REPO}@${UPSTREAM_BRANCH} (${UPSTREAM_SHA:0:7}) into fork ${FORK_BRANCH}" "${UPSTREAM_SHA}"; then
+            if ! git merge --no-edit -m "Merge upstream ${UPSTREAM_REPO}@${UPSTREAM_BRANCH} (${UPSTREAM_SHA:0:7}) into fork ${FORK_BRANCH} [skip ci]" "${UPSTREAM_SHA}"; then
               echo "::error::Upstream merge produced conflicts. Resolve them manually on the fork branch; this workflow never force-pushes."
               git merge --abort || true
               exit 1
@@ -244,6 +247,7 @@ jobs:
         shell: bash
         env:
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          DOCKERHUB_METADATA_TOKEN: ${{ secrets.DOCKERHUB_METADATA_TOKEN }}
         run: |
           set -euo pipefail
           node .github/scripts/update-dockerhub.mjs \
