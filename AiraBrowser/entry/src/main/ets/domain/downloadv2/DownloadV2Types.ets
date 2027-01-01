@@ -53,7 +53,8 @@ export type DownloadV2ManagementAction =
   'remove_record' |
   'save_to_system' |
   'open_file' |
-  'open_location';
+  'open_location' |
+  'share_file';
 
 export type DownloadV2Action = DownloadV2LifecycleAction | DownloadV2ManagementAction;
 
@@ -93,7 +94,18 @@ export interface DownloadV2ProgressSnapshot {
   speedBytesPerSecond: number;
 }
 
+// A transfer can finish while the user-visible file is still being saved.
+export type DownloadV2ExportState = 'saving' | 'failed' | 'saved' | 'local_only';
+
 export interface DownloadV2PersistenceSnapshot {
+  exportState?: DownloadV2ExportState;
+  // Checkpoint the chosen destination before issuing any public write.
+  exportTargetUri?: string;
+  exportTargetBytes?: number;
+  exportTargetDisplayPath?: string;
+  // Empty means the system destination was chosen. Older records have no snapshot.
+  requestedFolderUri?: string;
+  directFolderUri?: string;
   tempFilePath?: string;
   finalFileUri?: string;
   finalDisplayPath?: string;
@@ -153,7 +165,7 @@ const DOWNLOAD_V2_ACTIONS_BY_STATUS: DownloadV2ActionsByStatus = {
   queued: ['start', 'cancel', 'remove_record'],
   running: ['pause', 'cancel'],
   paused: ['resume', 'cancel', 'remove_record'],
-  completed: ['save_to_system', 'open_file', 'open_location', 'remove_record'],
+  completed: ['save_to_system', 'open_file', 'open_location', 'share_file', 'remove_record'],
   failed: ['retry', 'remove_record'],
   canceled: ['remove_record'],
   removed: []

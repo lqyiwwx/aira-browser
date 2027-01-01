@@ -1,6 +1,42 @@
 {
   "string": [
     {
+      "name": "settings_native_web_check",
+      "value": "微博原生測試"
+    },
+    {
+      "name": "settings_native_web_help",
+      "value": "此頁與一般分頁共用 Cookie，略過 Aira 網頁增強和廣告過濾。可直接開啟微博，或貼上公開微博貼文連結，連結參數會被移除。"
+    },
+    {
+      "name": "settings_native_web_blocked",
+      "value": "僅支援微博和新浪的 HTTPS 頁面，請檢查網站權限。"
+    },
+    {
+      "name": "settings_native_web_post",
+      "value": "公開微博貼文連結（選填）"
+    },
+    {
+      "name": "settings_native_web_open_post",
+      "value": "開啟這則微博"
+    },
+    {
+      "name": "settings_http_trace_export",
+      "value": "匯出網路診斷記錄"
+    },
+    {
+      "name": "settings_http_trace_empty",
+      "value": "暫無可匯出的網路診斷記錄"
+    },
+    {
+      "name": "settings_http_trace_saved",
+      "value": "網路診斷記錄已儲存"
+    },
+    {
+      "name": "settings_http_trace_failed",
+      "value": "網路診斷記錄儲存失敗"
+    },
+    {
       "name": "settings_privacy_web_audio",
       "value": "網頁聲音"
     },
@@ -174,11 +210,35 @@
     },
     {
       "name": "settings_web_apps_limit_note",
-      "value": "受鴻蒙系統桌面入口能力限制，網頁應用最多隻能新增 2 個；這是系統限制，不是 Aira 的限制。"
+      "value": "可新增到桌面的網頁捷徑數量依裝置和系統版本而異。"
     },
     {
-      "name": "settings_web_apps_display",
-      "value": "顯示"
+      "name": "settings_web_apps_startup",
+      "value": "啟動設定"
+    },
+    {
+      "name": "settings_web_app_launch_url",
+      "value": "啟動網址"
+    },
+    {
+      "name": "settings_web_app_url_edit",
+      "value": "編輯啟動網址"
+    },
+    {
+      "name": "settings_web_app_url_restore",
+      "value": "還原網址"
+    },
+    {
+      "name": "settings_web_app_url_hint",
+      "value": "下次從桌面開啟時生效。"
+    },
+    {
+      "name": "settings_web_app_url_site",
+      "value": "將使用 %1$s 的網站權限設定。"
+    },
+    {
+      "name": "settings_web_app_url_invalid",
+      "value": "請輸入有效的 HTTP 或 HTTPS 網址。"
     },
     {
       "name": "settings_web_apps_fullscreen",
@@ -1742,7 +1802,7 @@
     },
     {
       "name": "settings_pro_donate_title",
-      "value": "捐贈Pro"
+      "value": "Kitapp One"
     },
     {
       "name": "settings_pro_donate_intro_title",
@@ -2558,11 +2618,11 @@
     },
     {
       "name": "settings_sync_change_to_huawei_cross_device",
-      "value": "將改為“華為雲空間”。切換後，與電腦互聯中的書籤和歷史記錄同步會關閉，無法繼續在電腦端同步；現有資料不會刪除。確定要切換嗎？"
+      "value": "切換到華為雲空間後，已開啟的書籤和歷史記錄會繼續在同一華為帳號的裝置間同步，電腦端將停止同步。確定要切換嗎？"
     },
     {
       "name": "settings_sync_change_to_webdav_cross_device",
-      "value": "將改為“WebDAV 同步”。切換後，與電腦互聯中的書籤和歷史記錄同步會關閉，無法繼續在電腦端同步；現有資料不會刪除。確定要切換嗎？"
+      "value": "切換到 WebDAV 後，已開啟的書籤會繼續同步。歷史記錄同步和電腦端同步將關閉，現有資料會保留。確定要切換嗎？"
     },
     {
       "name": "settings_sync_change_to_self_host",
@@ -2990,11 +3050,7 @@
     },
     {
       "name": "settings_sync_bookmark_fail_huawei_remote_commit",
-      "value": "書籤同步未完成（同步源：華為雲空間；階段：提交雲端快照；錯誤碼：%1$s）。書籤提交到同步源時未完成，本機內容和待同步狀態已保留。"
-    },
-    {
-      "name": "settings_sync_bookmark_fail_huawei_remote_commit_raw",
-      "value": "書籤同步未完成（同步源：華為雲空間；階段：提交雲端快照；錯誤碼：%1$s）。%2$s"
+      "value": "暫時無法確認書籤是否已儲存至華為雲空間。請稍後再試，若仍失敗，請複製錯誤詳情回報。"
     },
     {
       "name": "settings_sync_bookmark_fail_huawei_remote_confirm",
@@ -3317,6 +3373,22 @@
       "value": "請先完成同步方式配置。"
     },
     {
+      "name": "settings_sync_self_host_cleanup_pending",
+      "value": "已中斷連線。歷史記錄的同步狀態尚未更新，請重新開啟同步頁面確認。"
+    },
+    {
+      "name": "settings_sync_self_host_switch_instance",
+      "value": "目前正在使用另一台自建伺服器。請先中斷原伺服器的連線，再與新伺服器配對。"
+    },
+    {
+      "name": "settings_sync_switch_stale",
+      "value": "同步方式已經變更，請重新確認。"
+    },
+    {
+      "name": "settings_sync_switch_status_pending",
+      "value": "同步方式已變更，請重新開啟同步頁面確認狀態。"
+    },
+    {
       "name": "settings_sync_provider_already_using",
       "value": "當前裝置已使用此同步方式。"
     },
@@ -3363,6 +3435,22 @@
     {
       "name": "settings_sync_history_huawei_incremental",
       "value": "歷史記錄已完成華為雲空間增量同步。"
+    },
+    {
+      "name": "settings_sync_history_huawei_deferred",
+      "value": "可用的歷史記錄已同步。舊快照缺少部分資料，稍後會自動複查。"
+    },
+    {
+      "name": "settings_sync_history_huawei_missing",
+      "value": "華為雲空間歷史記錄快照缺少資料，已保留同步進度，稍後將自動重試。"
+    },
+    {
+      "name": "settings_sync_history_huawei_waiting",
+      "value": "華為雲空間歷史記錄快照仍缺少資料，已暫停重複下載，稍後將自動重試。"
+    },
+    {
+      "name": "settings_sync_history_huawei_unconfirmed",
+      "value": "華為雲空間舊快照尚未恢復，已暫停匯入無法確認刪除狀態的歷史記錄。"
     },
     {
       "name": "settings_sync_history_webdav_unsupported",
@@ -4758,7 +4846,139 @@
     },
     {
       "name": "settings_sync_fail_huawei_denied",
-      "value": "華為雲空間結構化同步拒絕了這次請求。請確認已登入華為賬號、系統雲空間同步已開啟、雲側容器和記錄型別已部署，並且雲空間容量可用。"
+      "value": "華為雲空間拒絕了本次同步請求。請檢查華為帳號和 Aira 的雲空間存取權限。"
+    },
+    {
+      "name": "settings_sync_fail_huawei_unavailable",
+      "value": "華為雲空間暫時無法使用（進度碼 3）。請稍後再試。若仍失敗，請檢查華為帳號和雲空間中 Aira 的同步設定。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_pending",
+      "value": "暫時無法確認華為雲空間裡的書籤是否完整，請稍後再試。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_changed",
+      "value": "雲端書籤已更新。請重新同步，取得最新版本。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_progress_network",
+      "value": "網路連線異常，書籤同步未完成。請檢查網路後再試。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_busy",
+      "value": "另一台裝置正在同步至華為雲空間。請等它完成後再試。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_limit",
+      "value": "書籤數量或資料大小超出華為雲空間的限制。請複製錯誤詳情回報。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_quota",
+      "value": "華為雲空間剩餘空間不足，書籤未能同步。請騰出空間後再試。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_policy",
+      "value": "目前的網路設定限制了華為雲空間同步。請切換網路或調整網路設定後再試。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_timeout",
+      "value": "等待華為雲空間確認書籤同步的時間過長。請保持網路連線，稍後再試。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_unsupported",
+      "value": "目前的系統或應用程式設定不支援華為雲空間書籤同步。請檢查系統和 Aira 是否有可用更新。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_native",
+      "value": "華為雲空間未能完成書籤同步。請稍後再試，若仍失敗，請複製錯誤詳情回報。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_prepare",
+      "value": "本機無法準備要上傳的書籤。請重試，若仍失敗，請複製錯誤詳情回報。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_denied",
+      "value": "華為雲空間拒絕了書籤同步要求。請檢查華為帳號和 Aira 的雲空間存取權限。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_waiting",
+      "value": "還沒讀到華為雲空間的書籤。為避免覆寫雲端內容，這次沒有上傳。請稍後再試。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_check_blocks",
+      "value": "上傳後未能確認書籤資料是否完整，雲端版本暫未更新。請稍後再試。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_check_head",
+      "value": "暫時無法確認華為雲空間是否已更新至最新書籤版本。請稍後再試。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_title",
+      "value": "書籤同步未完成"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_retained",
+      "value": "已保留本機書籤和待同步的變更。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_details",
+      "value": "錯誤詳情"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_hide",
+      "value": "收起詳情"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_diagnostic",
+      "value": "華為雲空間 · %1$s\n錯誤碼 %2$s"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_progress",
+      "value": "進度碼 %1$s"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_read",
+      "value": "讀取雲端書籤"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_prepare",
+      "value": "準備本機書籤"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_blocks",
+      "value": "上傳書籤資料"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_verify",
+      "value": "驗證上傳資料"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_save",
+      "value": "儲存書籤版本"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_head",
+      "value": "更新書籤版本"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_version",
+      "value": "確認書籤版本"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_complete",
+      "value": "驗證書籤完整性"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_write",
+      "value": "提交書籤"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_sync",
+      "value": "同步書籤"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_unavailable",
+      "value": "華為雲空間暫時無法使用，請稍後再試。若仍失敗，請檢查華為帳號和雲空間中 Aira 的同步設定。"
     },
     {
       "name": "settings_sync_fail_cloud_denied",
@@ -4854,7 +5074,7 @@
     },
     {
       "name": "settings_web_app_install_title",
-      "value": "安裝網頁"
+      "value": "安裝網頁應用程式"
     },
     {
       "name": "settings_web_app_install_change_icon",
@@ -4882,7 +5102,7 @@
     },
     {
       "name": "settings_web_app_install_confirm",
-      "value": "安裝"
+      "value": "加入桌面"
     },
     {
       "name": "settings_web_app_install_cancel",
@@ -4934,7 +5154,11 @@
     },
     {
       "name": "settings_desktop_shortcut_limit",
-      "value": "受鴻蒙系統限制，網頁應用最多隻能新增 2 個。"
+      "value": "Aira 的桌面捷徑已達系統上限，請先移除一個再試。"
+    },
+    {
+      "name": "settings_desktop_shortcut_limit_count",
+      "value": "此裝置最多允許 Aira 新增 %1$d 個桌面捷徑。請先移除一個再試。"
     },
     {
       "name": "settings_desktop_shortcut_cancelled",
@@ -6885,16 +7109,28 @@
       "value": "關閉資源嗅探"
     },
     {
+      "name": "media_resource_deep_scan",
+      "value": "深度嗅探"
+    },
+    {
+      "name": "media_deep_scan_unavailable",
+      "value": "當前頁面暫不支援深度嗅探"
+    },
+    {
+      "name": "media_resource_scanning",
+      "value": "掃描中"
+    },
+    {
       "name": "media_resource_scanning_title",
       "value": "正在掃描頁面資源"
     },
     {
       "name": "media_resource_scanning_message",
-      "value": "先展示已捕獲的網路資源，頁面隱藏連結會在掃描完成後補充。"
+      "value": "找到的影片和其他資源會分開顯示。"
     },
     {
       "name": "media_resource_empty_message",
-      "value": "部分網站會加密、延遲載入或隱藏真實資源地址。"
+      "value": "可以先播放影片或載入更多內容，再點選「深度嗅探」。"
     },
     {
       "name": "media_resource_empty_video",
@@ -7737,6 +7973,10 @@
       "value": "missing_controller · Web 控制器不可用"
     },
     {
+      "name": "user_script_reason_execution_cooldown",
+      "value": "連續未收到執行結果，稍後開啟新頁面時會自動重試"
+    },
+    {
       "name": "user_script_reason_grant_denied",
       "value": "grant-denied · 指令碼未獲得該 GM 能力授權"
     },
@@ -8141,6 +8381,106 @@
       "value": "從檔案匯入"
     },
     {
+      "name": "user_script_edit_code",
+      "value": "編輯程式碼"
+    },
+    {
+      "name": "user_script_edit_review",
+      "value": "檢視修改"
+    },
+    {
+      "name": "user_script_edit_preview",
+      "value": "確認修改"
+    },
+    {
+      "name": "user_script_edit_update_note",
+      "value": "儲存後將保留指令碼資料和啟用狀態。日後安裝指令碼更新會覆寫本機修改。"
+    },
+    {
+      "name": "user_script_edit_saving",
+      "value": "正在儲存…"
+    },
+    {
+      "name": "user_script_edit_saved",
+      "value": "程式碼已儲存，重新整理網頁後生效。"
+    },
+    {
+      "name": "user_script_edit_identity_conflict",
+      "value": "修改後的指令碼與另一個已安裝的指令碼衝突。請檢查名稱和命名空間。"
+    },
+    {
+      "name": "user_script_edit_stale",
+      "value": "指令碼已被修改或刪除，請重新開啟編輯器。"
+    },
+    {
+      "name": "user_script_edit_discard_title",
+      "value": "放棄修改？"
+    },
+    {
+      "name": "user_script_edit_discard_message",
+      "value": "離開後，未儲存的程式碼將會遺失。"
+    },
+    {
+      "name": "user_script_edit_continue",
+      "value": "繼續編輯"
+    },
+    {
+      "name": "user_script_edit_discard",
+      "value": "放棄修改"
+    },
+    {
+      "name": "user_script_code_search",
+      "value": "尋找程式碼"
+    },
+    {
+      "name": "user_script_code_not_found",
+      "value": "找不到相符內容"
+    },
+    {
+      "name": "user_script_code_previous",
+      "value": "上一段"
+    },
+    {
+      "name": "user_script_code_next",
+      "value": "下一段"
+    },
+    {
+      "name": "user_script_code_previous_match",
+      "value": "上一個相符項目"
+    },
+    {
+      "name": "user_script_code_goto",
+      "value": "前往行"
+    },
+    {
+      "name": "user_script_code_line_range",
+      "value": "輸入行號 (1–%1$d)"
+    },
+    {
+      "name": "user_script_code_position",
+      "value": "第 %1$d 行，欄 %2$d"
+    },
+    {
+      "name": "user_script_code_total_lines",
+      "value": "共 %1$d 行"
+    },
+    {
+      "name": "user_script_code_wrap",
+      "value": "換行"
+    },
+    {
+      "name": "user_script_code_highlight",
+      "value": "高亮"
+    },
+    {
+      "name": "user_script_code_unsaved",
+      "value": "未儲存"
+    },
+    {
+      "name": "user_script_code_next_match",
+      "value": "下一個相符項目"
+    },
+    {
       "name": "user_script_edit_source",
       "value": "編輯或貼上原始碼"
     },
@@ -8499,6 +8839,34 @@
     {
       "name": "settings_site_capability_clipboard",
       "value": "剪貼簿"
+    },
+    {
+      "name": "settings_site_capability_popup",
+      "value": "彈出式視窗和重新導向"
+    },
+    {
+      "name": "settings_site_popup_rule_ask",
+      "value": "封鎖並提示"
+    },
+    {
+      "name": "settings_site_popup_rule_allow",
+      "value": "一律允許"
+    },
+    {
+      "name": "settings_site_popup_rule_block",
+      "value": "一律封鎖"
+    },
+    {
+      "name": "settings_site_popup_desc_ask",
+      "value": "預設封鎖此網站自動彈出的視窗，並提示你選擇是否開啟。"
+    },
+    {
+      "name": "settings_site_popup_desc_allow",
+      "value": "允許此網站自動開啟新視窗。"
+    },
+    {
+      "name": "settings_site_popup_desc_block",
+      "value": "封鎖此網站自動彈出的視窗且不再提示。你點選的連結仍可開啟。"
     },
     {
       "name": "settings_site_capability_sensor",
@@ -8877,6 +9245,14 @@
       "value": "關閉此站點後會清除站點儲存、Cookie、快取、歷史和最近關閉記錄。"
     },
     {
+      "name": "settings_site_customization_disable_force_dark",
+      "value": "對此網站停用強制深色模式"
+    },
+    {
+      "name": "settings_site_customization_save_failed",
+      "value": "無法儲存網站設定，請重試。"
+    },
+    {
       "name": "settings_site_customization_display_compat",
       "value": "顯示與相容"
     },
@@ -8979,6 +9355,10 @@
     {
       "name": "web_page_share_qr_unavailable",
       "value": "無法產生 QR 碼。你仍可複製連結或使用系統分享。"
+    },
+    {
+      "name": "web_page_share_auto_copied",
+      "value": "已自動複製網址"
     },
     {
       "name": "web_page_share_no_url",
@@ -9191,6 +9571,14 @@
     {
       "name": "bottom_panel_action_settings_subtitle",
       "value": "偏好"
+    },
+    {
+      "name": "bottom_panel_action_exit_browser",
+      "value": "退出瀏覽器"
+    },
+    {
+      "name": "bottom_panel_exit_browser_failed",
+      "value": "無法關閉瀏覽器，請重試。"
     },
     {
       "name": "bottom_panel_action_app_proxy_settings",
@@ -9451,6 +9839,10 @@
     {
       "name": "bottom_panel_release_settings",
       "value": "鬆手開啟設定"
+    },
+    {
+      "name": "bottom_panel_release_exit_browser",
+      "value": "鬆手退出瀏覽器"
     },
     {
       "name": "bottom_panel_release_app_proxy_settings",
@@ -11957,6 +12349,26 @@
       "value": "連線並配對"
     },
     {
+      "name": "settings_sync_self_host_instance_changed",
+      "value": "此地址的伺服器例項已更換"
+    },
+    {
+      "name": "settings_sync_self_host_replace_confirm",
+      "value": "原例項：%1$s\n新例項：%2$s\n\n請確認這是你重建的伺服器。配對成功後將停止與原例項同步，保留本機資料。請在同步設定中手動啟用新例項。"
+    },
+    {
+      "name": "settings_sync_self_host_pairing_changed",
+      "value": "配對資訊已變更，請核對伺服器地址後重新配對。"
+    },
+    {
+      "name": "settings_sync_self_host_replaced",
+      "value": "已與新例項配對。若要開始同步，請返回同步設定，選擇「私有化部署」。"
+    },
+    {
+      "name": "settings_sync_self_host_replaced_cleanup_pending",
+      "value": "已與新例項配對。歷史記錄同步狀態尚未更新，請重新開啟同步設定，確認後再開啟同步。"
+    },
+    {
       "name": "settings_sync_self_host_pair_again",
       "value": "重新配對"
     },
@@ -12011,6 +12423,78 @@
     {
       "name": "settings_sync_self_host_done",
       "value": "完成"
+    },
+    {
+      "name": "settings_sync_self_host_error_credential_missing",
+      "value": "私有化部署裝置憑據為空，請重新配對。"
+    },
+    {
+      "name": "settings_sync_self_host_error_url_invalid",
+      "value": "請輸入完整的 HTTP 或 HTTPS 私有化部署地址。"
+    },
+    {
+      "name": "settings_sync_self_host_error_url_credentials",
+      "value": "私有化部署地址不能包含使用者名稱或密碼。"
+    },
+    {
+      "name": "settings_sync_self_host_error_incompatible",
+      "value": "該地址不是相容的 Aira 私有化部署，或協議版本暫不受支援。"
+    },
+    {
+      "name": "settings_sync_self_host_error_pairing_input",
+      "value": "請輸入配對碼，並確認當前裝置識別碼可用。"
+    },
+    {
+      "name": "settings_sync_self_host_error_pairing_incomplete",
+      "value": "私有化部署沒有返回完整的裝置憑據。"
+    },
+    {
+      "name": "settings_sync_self_host_error_not_connected",
+      "value": "請先連線私有化部署。"
+    },
+    {
+      "name": "settings_sync_self_host_error_not_paired",
+      "value": "請先完成私有化部署發現與裝置配對。"
+    },
+    {
+      "name": "settings_sync_self_host_error_response_unreadable",
+      "value": "私有化部署返回了無法解析的回應（HTTP %1$d）。"
+    },
+    {
+      "name": "settings_sync_self_host_error_http_not_found",
+      "value": "找不到請求路徑 %1$s（HTTP 404）。請檢查伺服器位址，並確認反向代理轉發了這個路徑。"
+    },
+    {
+      "name": "settings_sync_self_host_error_http_detail",
+      "value": "HTTP %1$d（%2$s）：%3$s"
+    },
+    {
+      "name": "settings_sync_self_host_error_redirect_response",
+      "value": "跳轉後的頁面未傳回可讀取的同步資料（最終 HTTP %1$d）。請檢查代理是否跳到了登入頁，或填寫同步服務的最終位址。"
+    },
+    {
+      "name": "settings_sync_self_host_error_redirect_limit",
+      "value": "伺服器跳轉次數過多。請檢查反向代理的跳轉規則，或填寫同步服務的最終位址。"
+    },
+    {
+      "name": "settings_sync_self_host_error_http_forbidden",
+      "value": "存取被拒絕（HTTP 403）。請檢查反向代理、CDN 或防火牆的存取控制。"
+    },
+    {
+      "name": "settings_sync_self_host_error_http_too_large",
+      "value": "請求體積超過上限（HTTP 413）。請把反向代理或 CDN 的請求主體上限調到 12 MiB 或更高。"
+    },
+    {
+      "name": "settings_sync_self_host_error_http_redirect",
+      "value": "這個地址發生了跳轉（HTTP %1$d）。請直接填寫最終的 https:// 地址。"
+    },
+    {
+      "name": "settings_sync_self_host_error_http_server",
+      "value": "伺服器暫時無法完成請求（HTTP %1$d）。請確認同步服務已啟動、反向代理設定正確。"
+    },
+    {
+      "name": "settings_sync_self_host_error_http_failed",
+      "value": "私有化部署請求失敗（HTTP %1$d）。"
     },
     {
       "name": "novel_content_comic",
@@ -12855,6 +13339,14 @@
     {
       "name": "toolbar_settings_behavior_footer_dock",
       "value": "向下滾動網頁時，可以選擇保持搜尋導覽，或同時收起搜尋框和底部導覽。"
+    },
+    {
+      "name": "toolbar_settings_page_color",
+      "value": "工具列跟隨網頁顏色"
+    },
+    {
+      "name": "toolbar_settings_page_color_footer",
+      "value": "淺色模式下，工具列跟隨網頁頂部的顏色，文字和圖示會自動調整明暗。"
     },
     {
       "name": "toolbar_settings_top_immersion_section",
@@ -13882,7 +14374,7 @@
     },
     {
       "name": "user_script_dep_require_unsupported",
-      "value": "忽略不支援的 @require：%1$s"
+      "value": "不支援此 @require 網址：%1$s"
     },
     {
       "name": "user_script_dep_require_failed",
@@ -13890,7 +14382,7 @@
     },
     {
       "name": "user_script_dep_require_limit",
-      "value": "@require 超過 %1$s 個，已忽略後續依賴。"
+      "value": "腳本最多可宣告 %1$s 個 @require 依賴。"
     },
     {
       "name": "user_script_dep_resource_unsupported",
@@ -14241,6 +14733,138 @@
       "value": "切換到 %1$s"
     },
     {
+      "name": "settings_cache_cleanup_title",
+      "value": "清理快取"
+    },
+    {
+      "name": "settings_cache_cleanup_composition",
+      "value": "快取組成"
+    },
+    {
+      "name": "settings_cache_cleanup_measured",
+      "value": "已統計快取"
+    },
+    {
+      "name": "settings_cache_cleanup_reader",
+      "value": "閱讀配圖"
+    },
+    {
+      "name": "settings_cache_cleanup_actions",
+      "value": "圖片暫存檔"
+    },
+    {
+      "name": "settings_cache_cleanup_system",
+      "value": "系統統計"
+    },
+    {
+      "name": "settings_cache_cleanup_engine",
+      "value": "網頁"
+    },
+    {
+      "name": "settings_cache_cleanup_app",
+      "value": "Aira"
+    },
+    {
+      "name": "settings_cache_cleanup_other",
+      "value": "其他"
+    },
+    {
+      "name": "settings_cache_cleanup_included",
+      "value": "其中網頁資源佔 %1$s"
+    },
+    {
+      "name": "settings_cache_cleanup_previews",
+      "value": "分頁預覽"
+    },
+    {
+      "name": "settings_cache_cleanup_snapshots",
+      "value": "分頁還原檔案"
+    },
+    {
+      "name": "settings_cache_cleanup_icons",
+      "value": "網站圖示"
+    },
+    {
+      "name": "settings_cache_cleanup_platform_images",
+      "value": "系統圖片元件快取"
+    },
+    {
+      "name": "settings_cache_cleanup_unclassified",
+      "value": "未分類快取"
+    },
+    {
+      "name": "settings_cache_cleanup_scope",
+      "value": "總量依系統統計。各項大小為估算值，部分快取由系統管理。清理時會保留使用中的檔案和還原分頁所需的內容。"
+    },
+    {
+      "name": "settings_cache_cleanup_complete",
+      "value": "已清理可釋放的快取，系統統計可能稍後更新。"
+    },
+    {
+      "name": "settings_cache_cleanup_comparison",
+      "value": "清理前 %1$s，目前 %2$s"
+    },
+    {
+      "name": "settings_cache_cleanup_web_unavailable",
+      "value": "為保護登入狀態，已略過網頁快取。請先在一般分頁開啟網頁再重試。"
+    },
+    {
+      "name": "settings_cache_cleanup_details",
+      "value": "快取明細"
+    },
+    {
+      "name": "settings_cache_cleanup_web",
+      "value": "網頁核心快取"
+    },
+    {
+      "name": "settings_cache_cleanup_web_unknown",
+      "value": "大小未知 · 可清理"
+    },
+    {
+      "name": "settings_cache_cleanup_protected",
+      "value": "清理會保留書籤、歷史記錄、登入狀態、下載和離線網頁。"
+    },
+    {
+      "name": "settings_cache_cleanup_in_use",
+      "value": "其中 %1$s 正在使用，使用結束後會自動回收。"
+    },
+    {
+      "name": "settings_cache_cleanup_loading",
+      "value": "正在統計…"
+    },
+    {
+      "name": "settings_cache_cleanup_measure_error",
+      "value": "無法讀取快取大小"
+    },
+    {
+      "name": "settings_cache_cleanup_cleaning",
+      "value": "正在清理…"
+    },
+    {
+      "name": "settings_cache_cleanup_done",
+      "value": "已清理"
+    },
+    {
+      "name": "settings_cache_cleanup_released",
+      "value": "已清理網頁快取，另釋放圖片快取 %1$s。"
+    },
+    {
+      "name": "settings_cache_cleanup_web_done",
+      "value": "已清理網頁快取。"
+    },
+    {
+      "name": "settings_cache_cleanup_failed",
+      "value": "部分快取未能清理，請重試。"
+    },
+    {
+      "name": "settings_cache_cleanup_private",
+      "value": "請在一般瀏覽中管理應用程式快取。"
+    },
+    {
+      "name": "settings_cache_cleanup_refresh",
+      "value": "重新統計"
+    },
+    {
       "name": "settings_privacy_protection_title",
       "value": "隱私防護"
     },
@@ -14426,7 +15050,7 @@
     },
     {
       "name": "settings_privacy_protection_clear_dialog_message",
-      "value": "時間範圍適用於歷史記錄和最近關閉；Cookie、快取、站點儲存按系統 Web 能力清除全部。"
+      "value": "時間範圍適用於歷史記錄和最近關閉。Cookie、快取和網站儲存空間會按所選類別全部清除。"
     },
     {
       "name": "settings_privacy_protection_time_range",
@@ -14502,7 +15126,7 @@
     },
     {
       "name": "settings_privacy_protection_item_cache_summary",
-      "value": "網頁資源快取"
+      "value": "網頁資源、閱讀配圖和圖片分享暫存檔"
     },
     {
       "name": "settings_privacy_protection_item_site_storage",
@@ -14766,11 +15390,11 @@
     },
     {
       "name": "settings_privacy_protection_https_first",
-      "value": "始終優先使用 HTTPS"
+      "value": "嚴格 HTTPS 模式"
     },
     {
       "name": "settings_privacy_protection_https_first_footer",
-      "value": "優先使用安全連線；網站不支援時再使用 HTTP。"
+      "value": "關閉時，HTTP 連結依原通訊協定開啟。開啟後，公用網站優先使用 HTTPS，首次改用 HTTP 前會先詢問。區域網路位址一律依原通訊協定開啟。"
     },
     {
       "name": "settings_privacy_protection_safe_browsing",
@@ -15361,6 +15985,26 @@
       "value": "下拉重新整理會在普通網頁頂部下拉時重新整理當前頁；強制網頁縮放會在系統支援時忽略頁面 viewport 裡的縮放限制；智感握姿會在系統支援時識別握持手，用於最佳化單手操作佈局。"
     },
     {
+      "name": "settings_experiments_immersive_lighting",
+      "value": "沉浸光感"
+    },
+    {
+      "name": "settings_experiments_exquisite",
+      "value": "最高檔沉浸光感"
+    },
+    {
+      "name": "settings_experiments_exquisite_footer",
+      "value": "為支援的介面請求精美檔沉浸光感，可能增加耗電和發熱。關閉後跟隨系統。"
+    },
+    {
+      "name": "settings_experiments_toast_exquisite_on",
+      "value": "已請求最高檔沉浸光感"
+    },
+    {
+      "name": "settings_experiments_toast_exquisite_off",
+      "value": "沉浸光感已跟隨系統"
+    },
+    {
       "name": "settings_experiments_video_section",
       "value": "影片接管"
     },
@@ -15573,6 +16217,10 @@
       "value": "請填寫伺服器地址。"
     },
     {
+      "name": "settings_app_proxy_validation_socks_credentials",
+      "value": "SOCKS5 認證需要同時填寫使用者名稱和密碼，每項最多 255 個 UTF-8 位元組。免認證時請將兩項留空。"
+    },
+    {
       "name": "settings_app_proxy_validation_port",
       "value": "埠需要在 1-65535 之間。"
     },
@@ -15754,7 +16402,7 @@
     },
     {
       "name": "settings_catalog_aira_pro",
-      "value": "捐贈Pro"
+      "value": "Kitapp One"
     },
     {
       "name": "settings_catalog_baidu",
@@ -18281,10 +18929,6 @@
       "value": "新使用者禮包"
     },
     {
-      "name": "browser_ui_private_home_watermark_001",
-      "value": "當前處於隱私模式"
-    },
-    {
       "name": "browser_element_inspection_session_coordinator_001",
       "value": "HTML 不能為空。"
     },
@@ -20217,6 +20861,30 @@
       "value": "完成時間未知"
     },
     {
+      "name": "download_action_share_file",
+      "value": "分享檔案"
+    },
+    {
+      "name": "download_share_limit",
+      "value": "一次最多可分享 %1$d 個檔案。"
+    },
+    {
+      "name": "download_share_unreadable",
+      "value": "無法讀取「%1$s」，請取消勾選後重試。"
+    },
+    {
+      "name": "download_share_batch_failed",
+      "value": "暫時無法分享所選檔案，請嘗試分批分享。"
+    },
+    {
+      "name": "download_share_unavailable",
+      "value": "所選下載中有項目尚未完成或已移除，請重新選擇。"
+    },
+    {
+      "name": "download_share_failed",
+      "value": "暫時無法分享此檔案。"
+    },
+    {
       "name": "download_action_save_system",
       "value": "儲存到系統下載"
     },
@@ -20257,6 +20925,18 @@
       "value": "下載任務會從 Aira 中刪除，對應檔案將移入系統回收站。\n\n%1$s"
     },
     {
+      "name": "download_delete_local_file_message",
+      "value": "將刪除下載任務和本機暫存檔。暫存檔會被永久刪除，無法從回收站還原。\n\n%1$s"
+    },
+    {
+      "name": "download_delete_local_task_message",
+      "value": "刪除任務後，將無法再透過此記錄開啟檔案或重試儲存。\n\n%1$s"
+    },
+    {
+      "name": "download_deleted_local_file",
+      "value": "已刪除下載任務和本機暫存檔。"
+    },
+    {
       "name": "download_delete_task_message",
       "value": "只刪除 Aira 中的下載任務，對應檔案會保留。\n\n%1$s"
     },
@@ -20266,7 +20946,7 @@
     },
     {
       "name": "download_delete_selected_message",
-      "value": "確定刪除選中的 %1$d 項下載嗎？\n\n“僅刪除任務”會讓檔案保留在裝置上；“刪除任務和檔案”會把檔案移入系統回收站。"
+      "value": "確定刪除選中的 %1$d 項下載嗎？\n\n「僅刪除任務」會保留檔案。選擇「刪除任務和檔案」時，已儲存到系統的檔案將移入回收站，暫存檔將永久刪除。"
     },
     {
       "name": "download_deleted_records",
@@ -20337,6 +21017,26 @@
       "value": "下載完成：%1$s。"
     },
     {
+      "name": "download_export_saving",
+      "value": "正在儲存至系統目錄"
+    },
+    {
+      "name": "download_export_failed_short",
+      "value": "儲存失敗"
+    },
+    {
+      "name": "download_export_retry",
+      "value": "重試儲存"
+    },
+    {
+      "name": "download_export_local_only",
+      "value": "僅儲存在應用程式內"
+    },
+    {
+      "name": "download_export_retry_message",
+      "value": "儲存失敗，請重試儲存 %1$s。"
+    },
+    {
       "name": "download_export_failed",
       "value": "下載完成，但自動匯出到系統下載目錄失敗。檔案仍儲存在 Aira 臨時下載目錄：%1$s。"
     },
@@ -20358,7 +21058,7 @@
     },
     {
       "name": "download_response_size_mismatch",
-      "value": "下載回應與原檔案大小不一致，請從原頁面重新下載。"
+      "value": "檔案大小異常，下載可能不完整，請重新下載。"
     },
     {
       "name": "download_connection_lost",
@@ -21825,6 +22525,10 @@
       "value": "儲存至相簿"
     },
     {
+      "name": "context_menu_save_image_as",
+      "value": "另存新檔…"
+    },
+    {
       "name": "context_menu_copy_image",
       "value": "複製圖片"
     },
@@ -21871,6 +22575,10 @@
     {
       "name": "context_menu_image_saved",
       "value": "已儲存至相簿。"
+    },
+    {
+      "name": "context_menu_image_saved_to_file",
+      "value": "圖片已儲存。"
     },
     {
       "name": "context_menu_image_save_failed",
@@ -22158,7 +22866,7 @@
     },
     {
       "name": "site_data_failure_cache",
-      "value": "網頁快取：%1$s"
+      "value": "快取：%1$s"
     },
     {
       "name": "site_data_failure_permissions",
@@ -22481,6 +23189,14 @@
       "value": "請求開啟%1$s。"
     },
     {
+      "name": "external_nav_prompt_title",
+      "value": "此網站請求開啟 App"
+    },
+    {
+      "name": "external_nav_appgallery",
+      "value": "應用程式市場"
+    },
+    {
       "name": "external_nav_open_title",
       "value": "開啟其他應用"
     },
@@ -22655,6 +23371,38 @@
     {
       "name": "web_runtime_external_resource",
       "value": "嘗試處理外部資源：%1$s"
+    },
+    {
+      "name": "popup_prompt_title",
+      "value": "已攔截彈出式視窗，允許後請在網頁上重試"
+    },
+    {
+      "name": "popup_prompt_dismiss",
+      "value": "繼續攔截"
+    },
+    {
+      "name": "popup_prompt_once",
+      "value": "允許一次"
+    },
+    {
+      "name": "popup_prompt_always",
+      "value": "一律允許"
+    },
+    {
+      "name": "popup_prompt_session",
+      "value": "本次工作階段允許"
+    },
+    {
+      "name": "popup_retry_once",
+      "value": "已允許一次，請在原網頁上重試"
+    },
+    {
+      "name": "popup_retry_site",
+      "value": "已允許本網站的彈出式視窗，請在原網頁上重試"
+    },
+    {
+      "name": "popup_blocked_notice",
+      "value": "已攔截彈出式視窗"
     },
     {
       "name": "web_runtime_popup_opened",
@@ -24069,6 +24817,62 @@
       "value": "月繳和年繳都記在一起，月底看統計就知道錢花在哪。"
     },
     {
+      "name": "app_recommendation_weiguangmusic_name",
+      "value": "微光音樂"
+    },
+    {
+      "name": "app_recommendation_weiguangmusic_tagline",
+      "value": "把本機和 NAS 裡的音樂整理成自己的曲庫"
+    },
+    {
+      "name": "app_recommendation_weiguangmusic_library",
+      "value": "依專輯和演出者瀏覽收藏"
+    },
+    {
+      "name": "app_recommendation_weiguangmusic_lyrics",
+      "value": "跟著歌詞逐句聆聽"
+    },
+    {
+      "name": "app_recommendation_weiguangmusic_playlists",
+      "value": "為喜歡的歌曲建立播放清單"
+    },
+    {
+      "name": "app_recommendation_weiguangmusic_faq_title",
+      "value": "可以播放哪些音樂？"
+    },
+    {
+      "name": "app_recommendation_weiguangmusic_faq_text",
+      "value": "從裝置匯入音訊檔案，或連接自己的 NAS 和音樂伺服器。"
+    },
+    {
+      "name": "app_recommendation_toki_name",
+      "value": "Toki 身分驗證器"
+    },
+    {
+      "name": "app_recommendation_toki_tagline",
+      "value": "在裝置上產生和管理兩步驗證碼"
+    },
+    {
+      "name": "app_recommendation_toki_codes",
+      "value": "離線產生動態驗證碼"
+    },
+    {
+      "name": "app_recommendation_toki_groups",
+      "value": "依群組整理及搜尋帳號"
+    },
+    {
+      "name": "app_recommendation_toki_backup",
+      "value": "匯出加密備份"
+    },
+    {
+      "name": "app_recommendation_toki_faq_title",
+      "value": "更換手機時如何移轉？"
+    },
+    {
+      "name": "app_recommendation_toki_faq_text",
+      "value": "在舊手機匯出加密備份，再在新手機匯入檔案並輸入備份密碼。"
+    },
+    {
       "name": "app_recommendation_aira_tagline",
       "value": "輕快乾淨的瀏覽器"
     },
@@ -24169,12 +24973,152 @@
       "value": "書籤已儲存，同步準備暫未完成。"
     },
     {
-      "name": "settings_pro_shared_lifetime_period",
-      "value": "一次購買 · 長期有效"
+      "name": "aira_kitapp_title",
+      "value": "會員"
     },
     {
-      "name": "settings_pro_shared_purchase_note",
-      "value": "一次購買，長期有效，不自動續費。目前購買 Aira 永久會員仍包含全家桶權益。已購買請使用原華為帳號恢復購買。"
+      "name": "aira_kitapp_summary",
+      "value": "包含 %1$d 款應用程式"
+    },
+    {
+      "name": "aira_kitapp_individual",
+      "value": "單獨買斷價"
+    },
+    {
+      "name": "aira_kitapp_saved",
+      "value": "比單買省 %1$s"
+    },
+    {
+      "name": "aira_kitapp_limited_free",
+      "value": "限時免費"
+    },
+    {
+      "name": "aira_kitapp_about_aira",
+      "value": "跨裝置瀏覽與書籤同步"
+    },
+    {
+      "name": "aira_kitapp_about_pinecone",
+      "value": "待辦清單與習慣追蹤"
+    },
+    {
+      "name": "aira_kitapp_about_shengxi",
+      "value": "用環境音助眠、專注"
+    },
+    {
+      "name": "aira_kitapp_about_subdock",
+      "value": "訂閱支出與續費提醒"
+    },
+    {
+      "name": "aira_kitapp_about_glimmerclock",
+      "value": "桌面時鐘與番茄計時"
+    },
+    {
+      "name": "aira_kitapp_about_weiguangmusic",
+      "value": "播放本機和 NAS 音樂"
+    },
+    {
+      "name": "aira_kitapp_about_toki",
+      "value": "產生兩步驗證碼"
+    },
+    {
+      "name": "aira_kitapp_app_details",
+      "value": "查看應用程式詳情"
+    },
+    {
+      "name": "aira_kitapp_browser",
+      "value": "Aira Pro 權益"
+    },
+    {
+      "name": "aira_kitapp_bookmarks",
+      "value": "雲端書籤同步"
+    },
+    {
+      "name": "aira_kitapp_handoff",
+      "value": "網頁接力"
+    },
+    {
+      "name": "aira_kitapp_tabs",
+      "value": "跨裝置分頁"
+    },
+    {
+      "name": "aira_kitapp_history",
+      "value": "歷史記錄同步"
+    },
+    {
+      "name": "aira_kitapp_once",
+      "value": "無需續費"
+    },
+    {
+      "name": "aira_kitapp_purchase",
+      "value": "%1$s  購買全家桶"
+    },
+    {
+      "name": "aira_kitapp_subscribe",
+      "value": "僅訂閱 Aira Pro"
+    },
+    {
+      "name": "aira_kitapp_periods",
+      "value": "月付 / 年付"
+    },
+    {
+      "name": "aira_kitapp_subscription_only",
+      "value": "解鎖 Aira 瀏覽器的雲端權益，不含其他應用程式。"
+    },
+    {
+      "name": "aira_kitapp_renew",
+      "value": "訂閱將按所選週期自動續費，可隨時在華為帳號中取消。"
+    },
+    {
+      "name": "aira_kitapp_choose",
+      "value": "請選擇訂閱週期"
+    },
+    {
+      "name": "aira_kitapp_unselected",
+      "value": "未選取"
+    },
+    {
+      "name": "aira_kitapp_selected",
+      "value": "已選取"
+    },
+    {
+      "name": "aira_kitapp_continue_month",
+      "value": "繼續 · %1$s/月"
+    },
+    {
+      "name": "aira_kitapp_continue_year",
+      "value": "繼續 · %1$s/年"
+    },
+    {
+      "name": "aira_kitapp_donation",
+      "value": "捐贈說明"
+    },
+    {
+      "name": "aira_kitapp_legal",
+      "value": "服務與隱私"
+    },
+    {
+      "name": "aira_kitapp_owned",
+      "value": "已解鎖 Kitapp One 全家桶"
+    },
+    {
+      "name": "aira_kitapp_same_account",
+      "value": "在各應用程式中登入同一華為帳號即可使用"
+    },
+    {
+      "name": "aira_kitapp_lifetime",
+      "value": "全家桶終身會員"
+    },
+    {
+      "name": "aira_kitapp_separate_total",
+      "value": "單獨購買合計 %1$s"
+    },
+    {
+      "name": "aira_kitapp_terms",
+      "value": "Kitapp One 會員服務協議"
+    },
+    {
+      "name": "aira_kitapp_gate_agreement",
+      "value": "購買前請閱讀《Kitapp One 會員服務協議》"
     },
     {
       "name": "settings_pro_review_title",

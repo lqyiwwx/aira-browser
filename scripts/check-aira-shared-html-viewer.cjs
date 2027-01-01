@@ -117,11 +117,15 @@ function checkHtmlBrowserChrome(url) {
       toolbarChromeStyle: style, activeTabId: 'shared-html', currentUrl: url,
       pendingWebUrl: '', currentTitle: 'Shared report', documentViewerService: viewer,
       tabManager: { getTab: () => ({ url, pendingUrl: '', lastGoodUrl: '' }) },
-      isLargeScreenShellFamilyActive: () => false,
+      isLargeScreenShellFamilyActive: () => false, isWebAppSurfaceActive: () => false,
       shouldHideRootBottomChromeForImmersion: () => false,
       readerModeSessionSnapshot: { state: { visible: false } }, novelReaderSnapshot: { visible: false }
     });
+    let lookups = 0;
+    const getTab = shell.tabManager.getTab;
+    shell.tabManager.getTab = () => { lookups++; return getTab(); };
     const splitChromeMounted = shell.shouldUseSplitToolbarChrome();
+    if (style === 'floating') assert.equal(lookups, 0, 'floating toolbar must skip document lookup');
     const floatingChromeSuppressed = toolbarPolicy.shouldSuppressLegacyFloatingToolbar(style, false);
     assert.ok(splitChromeMounted || !floatingChromeSuppressed,
       `External HTML must mount the selected ${style} toolbar: both toolbar families were hidden`);

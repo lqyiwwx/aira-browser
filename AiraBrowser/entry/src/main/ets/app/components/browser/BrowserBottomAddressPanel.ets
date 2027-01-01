@@ -37,6 +37,7 @@ import {
   DEFAULT_BROWSER_BOTTOM_CHROME_PRESENTATION
 } from '../../../core/browser/BrowserBottomChromePresentationViewModel';
 import {
+  BROWSER_BOTTOM_CHROME_LAYOUT_HEIGHT,
   BROWSER_BOTTOM_CHROME_TEXT_LINE_HEIGHT,
   BROWSER_BOTTOM_CHROME_TEXT_SIZE,
   BROWSER_BOTTOM_ADDRESS_INPUT_SELECTION_HANDLE_INSET,
@@ -724,7 +725,6 @@ export struct BrowserBottomAddressPanel {
         floatingHeaderInteractionEnabled: !this.restingChromeSuppressed &&
           this.resolveFloatingHeaderPresentationOpacity() > 0.05,
         floatingHeaderHorizontalPadding: this.responsiveState.floatingHeaderHorizontalPadding,
-        floatingHeaderPresentationTranslateY: this.liveBottomChromePresentation.floatingSurfaceTranslateY,
         floatingHeaderInteractionWidth: this.resolveFloatingHeaderInteractionWidth(),
         floatingHeaderInteractionHeight: this.resolveFloatingHeaderInteractionHeight(),
         floatingHeaderInteractionOffsetY: this.resolveFloatingHeaderInteractionOffsetY(),
@@ -765,7 +765,7 @@ export struct BrowserBottomAddressPanel {
             this.floatingActionContentSettled) {
             this.beginFloatingActionContentExit();
           }
-          this.panelDragHeight = frame.panelHeight;
+          this.syncPanelDragHeight(frame);
           if (!this.tabsOverviewMiddleBarGestureTriggered &&
             !this.preserveExpandedBackdropForActiveToolbarGesture &&
             !this.suppressBackdropForActiveToolbarSheetGesture &&
@@ -2054,7 +2054,7 @@ export struct BrowserBottomAddressPanel {
       }
     }
     .width('100%')
-    .height(WEB_BOTTOM_ADDRESS_BAR_HEIGHT)
+    .height(this.shouldUseThreeBlockBottomChrome() ? BROWSER_BOTTOM_CHROME_LAYOUT_HEIGHT : WEB_BOTTOM_ADDRESS_BAR_HEIGHT)
     // Pure layout container spanning the panel's full width. Left at the default it claims hits in
     // the blank space beside the collapsed capsule, which keeps those taps from ever reaching the
     // page. Self-only: children still respond, so every control keeps its own area.
@@ -2074,7 +2074,6 @@ export struct BrowserBottomAddressPanel {
       },
       presentation: this.liveBottomChromePresentation,
       materialTint: this.resolveBottomChromeMaterialTint(),
-      hdsMaterialPlateEnabled: true,
       materialShadowColor: resolveBrowserBottomFloatingMaterialShadowColor(this.resolveNeutralThemeMode()),
       edgeHighlightColor: resolveBrowserBottomChromeEdgeHighlightColor(this.resolveNeutralThemeMode()),
       primaryIconColor: this.resolveIconColor(true),
@@ -2109,7 +2108,7 @@ export struct BrowserBottomAddressPanel {
       }
     })
       .width('100%')
-      .height(WEB_BOTTOM_ADDRESS_BAR_HEIGHT)
+      .height(BROWSER_BOTTOM_CHROME_LAYOUT_HEIGHT)
   }
 
   private isTabSwipeEnabled(): boolean {
@@ -4674,7 +4673,7 @@ export struct BrowserBottomAddressPanel {
       return 0;
     }
     return BROWSER_BOTTOM_ADDRESS_PANEL_FLOATING_VERTICAL_PADDING +
-      Math.max(0, this.liveBottomChromePresentation.compactFrame.centerTranslateY);
+      BROWSER_BOTTOM_CHROME_LAYOUT_HEIGHT - this.resolveFloatingHeaderInteractionHeight();
   }
 
   private resolveBottomChromeGestureSource(
@@ -4929,6 +4928,20 @@ export struct BrowserBottomAddressPanel {
       !this.shouldRenderSecondaryActionsContent();
   }
 
+  private syncPanelDragHeight(frame: BrowserDetentBottomPanelGestureFrame): void {
+    // The detent panel already tracks every pixel. The native toolbar sheet opens on release,
+    // so its parent only needs the transition across the content reveal threshold.
+    if (frame.phase === 'update' && this.activeChromeGestureSource === 'center-capsule' &&
+      this.shouldUseThreeBlockBottomChrome() && !this.isAddressInputPresentationActive() &&
+      !this.shouldRenderLegacyFloatingActionSurface()) {
+      const threshold = this.resolveLowPanelDragHeight() + WEB_BOTTOM_DRAG_EXPANDED_CONTENT_REVEAL_THRESHOLD;
+      if ((frame.panelHeight > threshold) === (this.panelDragHeight > threshold)) {
+        return;
+      }
+    }
+    this.panelDragHeight = frame.panelHeight;
+  }
+
   private shouldRevealExpandedContentFromDrag(): boolean {
     if (this.livePanelMotionState.suppressExpandedContentFromDrag) {
       return false;
@@ -5077,11 +5090,8 @@ export struct BrowserBottomAddressPanel {
     const bottomGap = BROWSER_BOTTOM_ADDRESS_PANEL_FLOATING_BOTTOM_GAP +
       Math.max(0, this.livePanelMotionState.keyboardOverlayInset) +
       Math.max(0, this.livePanelMotionState.floatingBottomLiftVp);
-    const topSafeLimit = Math.max(
-      BROWSER_BOTTOM_ADDRESS_PANEL_FLOATING_LOW_HEIGHT,
-      hostHeight - bottomGap - WEB_BOTTOM_SUGGESTION_TOP_SAFE_GAP
-    );
-    return Math.max(BROWSER_BOTTOM_ADDRESS_PANEL_FLOATING_LOW_HEIGHT, topSafeLimit);
+    const topInset = Math.max(WEB_BOTTOM_SUGGESTION_TOP_SAFE_GAP, this.topSafeInsetVp);
+    return Math.max(BROWSER_BOTTOM_ADDRESS_PANEL_FLOATING_LOW_HEIGHT, hostHeight - bottomGap - topInset);
   }
 
   private shouldUseFloatingActionPanel(): boolean {

@@ -191,9 +191,20 @@ export class TabManager implements BrowserTabManagerPort {
   private windowId: string;
   private runtimeStateTransitionTable: BrowserRuntimeStateTransitionTable = new BrowserRuntimeStateTransitionTable();
 
-  constructor(homeUrl: string = 'aira://home', windowId: string = DEFAULT_WINDOW_ID) {
+  private readonly onEphemeralTab?: () => void;
+
+  constructor(homeUrl: string = 'aira://home', windowId: string = DEFAULT_WINDOW_ID, onEphemeralTab?: () => void) {
+    this.onEphemeralTab = onEphemeralTab;
     this.homeUrl = homeUrl;
     this.windowId = windowId;
+  }
+
+  private resolveTabDataScope(scope: BrowserDataScope | undefined, privacy: BrowserSessionPrivacyMode): BrowserDataScope {
+    const resolved = normalizeBrowserDataScope(scope, privacy);
+    if (privacy === 'private' || resolved === 'session_ephemeral') {
+      this.onEphemeralTab?.();
+    }
+    return resolved;
   }
 
   setWindowId(windowId: string): void {
@@ -220,7 +231,7 @@ export class TabManager implements BrowserTabManagerPort {
     options: BrowserCreateTabOptions = {}
   ): BrowserTabState {
     const privacyMode = normalizeBrowserSessionPrivacyMode(options.privacyMode);
-    const dataScope = normalizeBrowserDataScope(options.dataScope, privacyMode);
+    const dataScope = this.resolveTabDataScope(options.dataScope, privacyMode);
     const profileId = normalizeBrowserProfileId(options.profileId);
     return {
       id: id,
@@ -276,7 +287,7 @@ export class TabManager implements BrowserTabManagerPort {
     const pendingUrl = isNativeTab ? '' : navigationTarget;
     const profileId = normalizeBrowserProfileId(options.profileId);
     const privacyMode = normalizeBrowserSessionPrivacyMode(options.privacyMode);
-    const dataScope = normalizeBrowserDataScope(options.dataScope, privacyMode);
+    const dataScope = this.resolveTabDataScope(options.dataScope, privacyMode);
     const tab: BrowserTabState = {
       id: tabId,
       profileId: profileId,
@@ -341,7 +352,7 @@ export class TabManager implements BrowserTabManagerPort {
     const pendingUrl = isNativeTab ? '' : navigationTarget;
     const profileId = normalizeBrowserProfileId(options.profileId);
     const privacyMode = normalizeBrowserSessionPrivacyMode(options.privacyMode);
-    const dataScope = normalizeBrowserDataScope(options.dataScope, privacyMode);
+    const dataScope = this.resolveTabDataScope(options.dataScope, privacyMode);
     const tab: BrowserTabState = {
       id: tabId,
       profileId: profileId,
@@ -383,7 +394,7 @@ export class TabManager implements BrowserTabManagerPort {
     };
   }
 
-  private insertCreatedTab(
+  insertCreatedTab(
     tabs: BrowserTabState[],
     tab: BrowserTabState,
     insertAfterTabId: string | undefined
@@ -541,7 +552,7 @@ export class TabManager implements BrowserTabManagerPort {
       const nextIsHome = patch.isHome ?? tab.isHome;
       const requestedProfileId = normalizeBrowserProfileId(patch.profileId ?? tab.profileId);
       const requestedPrivacyMode = normalizeBrowserSessionPrivacyMode(patch.privacyMode ?? tab.privacyMode);
-      const requestedDataScope = normalizeBrowserDataScope(patch.dataScope ?? tab.dataScope, requestedPrivacyMode);
+      const requestedDataScope = this.resolveTabDataScope(patch.dataScope ?? tab.dataScope, requestedPrivacyMode);
       const boundaryPatchCrossesProfile = this.doesRuntimePatchCrossProfileBoundary(
         tab,
         patch,
@@ -819,8 +830,16 @@ export class TabManager implements BrowserTabManagerPort {
     return this.getTab(tabs, activeTabId);
   }
 
+  // Keep only an index. Reorders and replacement arrays must always return the live tab.
+  private lastTabIndex: number = -1;
+
   getTab(tabs: BrowserTabState[], tabId: string): BrowserTabState | undefined {
-    return tabs.find((tab: BrowserTabState) => tab.id === tabId);
+    const previous = this.lastTabIndex >= 0 ? tabs[this.lastTabIndex] : undefined;
+    if (previous !== undefined && previous.id === tabId) {
+      return previous;
+    }
+    this.lastTabIndex = tabs.findIndex((tab: BrowserTabState) => tab.id === tabId);
+    return this.lastTabIndex < 0 ? undefined : tabs[this.lastTabIndex];
   }
 
   applyRuntimeStates(tabs: BrowserTabState[], states: Record<string, TabRuntimeState>): BrowserTabState[] {
@@ -911,7 +930,7 @@ export class TabManager implements BrowserTabManagerPort {
     const navigationIndex = this.normalizeNavigationIndex(record.navigationIndex, history.length);
     const profileId = normalizeBrowserProfileId(record.profileId);
     const privacyMode = normalizeBrowserSessionPrivacyMode(record.privacyMode);
-    const dataScope = normalizeBrowserDataScope(record.dataScope, privacyMode);
+    const dataScope = this.resolveTabDataScope(record.dataScope, privacyMode);
     return {
       id: record.id,
       profileId: profileId,
@@ -1123,7 +1142,7 @@ export class TabManager implements BrowserTabManagerPort {
       lastRestorableTitle: lastRestorableTitle,
       lastRestoreType: lastRestoreType,
       privacyMode: normalizeBrowserSessionPrivacyMode(privacyMode),
-      dataScope: normalizeBrowserDataScope(dataScope, privacyMode),
+      dataScope: this.resolveTabDataScope(dataScope, privacyMode),
       launchContext: this.normalizeLaunchContext(launchContext),
       openerTabId: this.normalizeTabId(openerTabId),
       openSource: this.normalizeOpenSource(openSource),

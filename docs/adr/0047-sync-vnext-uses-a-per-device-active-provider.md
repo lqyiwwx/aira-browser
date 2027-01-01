@@ -66,3 +66,52 @@ artifacts, scoped by UID and protocol. They never replay remote operations, writ
 Providers, or participate in ordinary merge correctness. A successful bootstrap or an explicit opt-out resolves the
 gate; ordinary current-generation synchronization then continues without consulting the recovery artifact. This is the
 only approved recovery-state exception and does not add a general Sync recovery journal, outbox, or compatibility path.
+
+## Interrupted runs in the HarmonyOS client, 2026-12-18
+
+This amendment permits a local record of unfinished work in addition to the V4 upgrade state. The V4 bootstrap
+and its verified recovery point remain independent. The extension and all Provider wire formats stay unchanged.
+
+The App stores one bounded marker per device, Provider identity and Domain in a separate local database.
+A WebDAV Additional Backup has its own marker scoped to both the primary source and the backup destination.
+A foreground scan reads only keys. Work enters the ordinary automatic scheduler with its existing selection,
+suspension, interaction and retry checks. Manual runs check the same markers. An inactive identity waits for
+selection. Success removes the marker after confirmation and local persistence. A failed or interrupted retry
+leaves evidence for the next attempt. Each Domain can make progress independently.
+
+- Bookmark recovery reads the actual local tree and the current remote snapshot even when a cached revision
+  matches. A partially applied tree cannot seed an unexpectedly empty remote. Explicit overwrite decisions
+  require user action again.
+- Personalization records the portable core settings observed during application and the intended result.
+  A later run compares them with current local values and freshly validated remote sections before deciding
+  which fields still need application. A local preference write and its progress update commit separately.
+  An edit back to the previous value within that gap can be indistinguishable from a write that never ran.
+- Additional Backup reads the destination only to verify the write or its precondition. When an interrupted
+  write encounters an unrelated version, automatic replacement stops. An enabled backup with unfinished
+  work may retry before the next scheduled backup date.
+- History keeps authoritative paging and acknowledgement progress in its existing transactions. See ADR-0072.
+
+The marker contains no request body to replay. The client reevaluates each merge from current data, including
+changes made since interruption. The record cannot authorize an overwrite, switch accounts or enable a Domain.
+
+Amended 2026-12-18. Automatic Bookmark, Personalization and History requests check their failure
+deadlines when they leave the serialized queue. A periodic or foreground request can arrive before
+a slow operation has failed and established its next retry time. The failed domain waits for its
+retry timer while independent domains continue. Automatic backoff belongs to the provider identity.
+Explicit manual runs remain available, and a late failure cannot delay another account.
+
+## Switching providers while paused, 2026-12-18
+
+The HarmonyOS client applies the established switch rule in all twelve directions between Aira Cloud, Huawei
+Space, WebDAV and Personal Server. Replacing the endpoint or user of the active WebDAV store also changes
+its identity. A password update for the same store keeps its existing lineage.
+
+While paused, the client saves the destination and the pending switch for each selected snapshot domain
+together. It defers content exchange until sync resumes. A domain retains its switch policy across restarts,
+failed attempts and backup writes. Its first successful primary merge consumes that policy independently.
+The Aira Cloud legacy bootstrap waits for a pending bookmark switch. Subsequent ordinary merges propagate
+explicit deletions as usual. The existing Aira Cloud to Huawei Space background bookmark handoff stays in use.
+
+An edited WebDAV primary or backup uses a temporary configuration during preparation. The previous address
+and role stay durable until the new role and configuration can be saved together. If a later domain fails,
+the client keeps the old active provider. Completed writes and local merges in other domains remain in place.

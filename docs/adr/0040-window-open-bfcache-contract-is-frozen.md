@@ -772,6 +772,15 @@ certificate handling, user-confirmed persistent exceptions, popup ownership, Con
 unchanged. User-operated device verification recorded one `registered` attempt followed by one
 `server_downgrade_fallback`, with no repeated-upgrade signal; the temporary sampled diagnostic was then removed.
 
+Ordinary mode preserves explicit HTTP URLs from page links, bookmarks, redirects and the address bar. Only strict
+mode upgrades public HTTP links. Bare public domains entered without a scheme still start with HTTPS in both modes.
+Local IP addresses, localhost and mDNS names keep their protocol in both modes. A redirect back to
+the original HTTP URL must belong to a bound HTTPS attempt and carry ArkWeb's redirect flag. Ordinary mode follows
+it and strict mode asks for confirmation. The fallback decision uses the current mode, including when an automatic
+fallback is queued. Enabling strict mode discards automatic tab grants on the next navigation.
+Certificate errors cancel a pending fallback and use the existing certificate policy. Existing saved preference values
+are preserved, and new profiles start in ordinary mode.
+
 ## Bing search BroadcastChannel BFCache compatibility repair
 
 On 2026-08-27 a same-process physical-phone Back trace showed that Bing search initially passed ArkWeb's BFCache
@@ -943,6 +952,36 @@ popup-specific rules, mixed and negated types, exceptions, opener domains, first
 ordinary-navigation isolation. These checks do not replace user-operated device acceptance for an ad popup, ordinary
 `_blank`, and Google OAuth completion/child exit; no physical-device result is claimed by this revision. Controller
 attachment, fixed Hosted Web slots, child return, BFCache and user-agent policy retain their existing owners and order.
+
+## Back after a redirecting history entry
+
+If a native Back to a different URL promptly commits the departing page again, the next explicit Back may traverse
+past the redirecting entry. The tab checks the live history indices and URLs before selecting the earlier entry.
+Identity preparation, address preview and native traversal use the same target. When the redirecting entry is the
+history root, Back follows the existing terminal path, including child-to-opener return. The observation belongs to
+the current tab and controller. It does not trigger an automatic Back or reload.
+
+## Delayed pop-ups and concurrent child windows
+
+Document previews can finish generating after the user gesture expires. The default policy blocks the automatic
+window and offers a retry on the active page. Subscription filtering still runs first. The normal new-window owner
+answers ArkWeb immediately, as an unanswered [ControllerHandler](https://developer.huawei.com/consumer/cn/doc/harmonyos-references/arkts-basic-components-web-controllerhandler)
+blocks rendering. The prompt keeps the source identity and destination origin or kind. Only the originating page can
+issue a fresh request with its form body, opener and temporary document intact.
+
+One-time permission covers one matching request within 60 seconds on the same active document, profile and data
+scope. A saved rule belongs to the opener's exact HTTP(S) origin. Private rules live in the private session. A block
+rule silently rejects automatic windows while direct user gestures still work. Popup exceptions do not authorize
+external app launches, local files or script URLs.
+
+An empty window target follows the same child-controller path as `about:blank`. Each child reserves its id and
+claims its controller synchronously. The opener stays active for preview capture. Activation then uses the live
+tab list, preserving intervening opens, closes and user tab switches. Closing a never-displayed child releases its
+claimed event without a second native response.
+
+The build runs the permission, site-storage and concurrency tests alongside the ad-filter checks. Device acceptance
+should include a delayed preview and retry, an initially empty child populated later, two rapid windows, a private
+session and ordinary login completion.
 
 ## Change process
 

@@ -2,6 +2,7 @@ import { common } from '@kit.AbilityKit';
 import { webview } from '@kit.ArkWeb';
 import { loginComponentManager } from '@kit.AccountKit';
 import { BusinessError } from '@kit.BasicServicesKit';
+import { AIRA_MEDIA_DISCOVERY_ENABLED, AIRA_VIDEO_TAKEOVER_ENABLED } from '../../common/config/BuildVariantFlags';
 import { AiraNavForensicsProbe } from '../../common/debug/AiraNavForensicsProbe';
 import { curves, FrameCallback, KeyboardAvoidMode, window } from '@kit.ArkUI';
 import { KeyCode } from '@kit.InputKit';
@@ -104,6 +105,7 @@ import { BrowserClipboardCopyResult, BrowserClipboardCopyTextRequest, BrowserCli
 import { BrowserDesktopBookmarkBarAction } from '../../core/browser/BrowserDesktopBookmarkBarViewModel';
 import { WebPageQrCodeService } from '../../services/share/WebPageQrCodeService';
 import { WebPageShareService } from '../../services/share/WebPageShareService';
+import { BrowserApplicationTerminationService } from '../../services/browser/BrowserApplicationTerminationService';
 import {
   BrowserPageShareAction,
   BrowserPageShareCoordinator,
@@ -252,7 +254,7 @@ import {
   resolveSplitToolbarCanGoBack,
   resolveSplitToolbarCanGoForward,
   resolveSplitToolbarHomeBackdrop,
-  resolveSplitToolbarWebReserve,
+  resolveSplitToolbarTopRowHeightVp,
   resolveSplitToolbarChromeHitTestMode,
   shouldClearSplitToolbarOverWallpaper,
   SPLIT_TOOLBAR_CLEARED_BAR_COLOR,
@@ -263,7 +265,6 @@ import {
   SplitAddressBarImmersionScrollCoordinator,
   shouldReserveSplitToolbarHomeInsets,
   shouldSuppressLegacyFloatingToolbar,
-  SPLIT_TOOLBAR_ADDRESS_BLOCK_VP,
   SPLIT_TOOLBAR_BOTTOM_BAR_VP,
   SPLIT_TOOLBAR_SCROLL_COLLAPSE_DURATION_MS
 } from '../../core/browser/BrowserToolbarChromeStylePolicy';
@@ -348,8 +349,10 @@ import { BrowserTabPreviewAssetBoundaryCoordinator } from '../../core/browser/Br
 import { BROWSER_SYSTEM_MEMORY_PRESSURE_REVISION_KEY } from '../../core/browser/BrowserSystemMemoryPressureSignal';
 import {
   BrowserChromeRuntimeCoordinator,
-  BrowserChromeRuntimeState
+  BrowserChromeRuntimeState,
+  BrowserStatusBarContentStyleInput
 } from '../../core/browser/BrowserChromeRuntimeCoordinator';
+import { BrowserWebToolbarPalette, resolveWebToolbarPalette } from '../../core/browser/BrowserWebToolbarPalette';
 import {
   BrowserSmartGripCoordinator,
   BrowserSmartGripState
@@ -412,7 +415,6 @@ import {
   BrowserSiteControlsRuntimeCoordinator
 } from '../../core/browser/BrowserSiteControlsRuntimeCoordinator';
 import { BrowserMediaDiscoveryCoordinator } from '../../core/browser/media/BrowserMediaDiscoveryCoordinator';
-import { BrowserMediaDiscoveryRuntimeContextFactory } from '../../core/browser/media/BrowserMediaDiscoveryRuntimeContextFactory';
 import {
   BrowserMediaDiscoveryHost,
   BrowserMediaDiscoveryRuntimeContext,
@@ -430,7 +432,8 @@ import {
 } from '../../core/browser/media/BrowserArkWebMediaTakeoverCoordinator';
 import {
   BrowserMediaRuntimeObservationApplicationCoordinator,
-  BrowserMediaRuntimeObservationApplicationHost
+  BrowserMediaRuntimeObservationApplicationHost,
+  resolveMediaPageUrl
 } from '../../core/browser/media/BrowserMediaRuntimeObservationApplicationCoordinator';
 import {
   BrowserPhonePagePushCoordinator,
@@ -762,6 +765,7 @@ import {
   BrowserUnifiedLinkNavigationFacts,
   BrowserUnifiedLinkNavigationHost
 } from '../../core/browser/BrowserUnifiedLinkNavigationCoordinator';
+import { BrowserHttpsFirstFailureDecision } from '../../services/web/BrowserHttpsFirstNavigationService';
 import {
   BrowserWebNavigationInterceptionCoordinator,
   BrowserWebNavigationInterceptionHost
@@ -808,8 +812,7 @@ import {
 import { AppProxySettingsCoordinator } from '../../core/settings/AppProxySettingsCoordinator';
 import { AppProxySettingsViewModel } from '../../core/settings/AppProxySettingsViewModel';
 import {
-  resolveWebAppearancePolicy,
-  resolveWebAppearancePolicyForTheme,
+  BrowserWebAppearanceCoordinator,
   WebAppearancePolicy
 } from '../../core/web/WebAppearancePolicy';
 import { WebControllerBootstrapConfig, WebControllerBootstrapper } from '../../core/web/WebControllerBootstrapper';
@@ -848,8 +851,6 @@ import {
   AiraProPurchaseCoordinator,
   AiraProPurchaseFlowHostAdapter
 } from '../../core/membership/AiraProPurchaseCoordinator';
-import { HuaweiIapProductView } from '../../services/membership/HuaweiIapPurchaseService';
-import { rememberAiraProLifetimeStorePrice } from '../../services/membership/AiraProStorePricePolicy';
 import { AIRA_DISTRIBUTION_CAPABILITY_OWNER } from '../../common/config/AiraDistributionCapabilityOwner';
 import { sharedNationalDayOfferStore } from '../../data/membership/NationalDayOfferStore';
 import { NationalDayOfferCoordinator } from '../../core/membership/NationalDayOfferCoordinator';
@@ -1092,6 +1093,13 @@ import {
   HomeShortcutEditDialog,
   SiteReportDialog
 } from '../components/browser/BrowserShellDialogs';
+import {
+  BrowserPopupPermissionCoordinator,
+  BrowserPopupPromptState,
+  hiddenPopupPrompt
+} from '../../core/browser/BrowserPopupPermissionCoordinator';
+import { ExternalNavigationPromptPlacement } from '../../core/browser/BrowserTopFloatingPromptLayoutViewModel';
+import { BrowserPopupPermissionPrompt } from '../components/browser/BrowserPopupPermissionPrompt';
 import { BrowserSitePermissionPromptHost } from '../components/browser/BrowserSitePermissionPromptHost';
 import { BookmarkAddOverlay } from '../components/bookmarks/BookmarkAddOverlay';
 import { BrowserWebTextZoomSheet } from '../components/browser/BrowserWebTextZoomSheet';
@@ -1168,15 +1176,13 @@ import {
   CENTERED_HOME_SEARCH_GEOMETRY_OPEN_KEY
 } from '../../features/newtab/CenteredHomeShortcutLayoutPolicy';
 import { HomeSystemSurface } from '../components/browser/HomeSystemSurface';
-import { PrivateHomeWatermark } from '../components/browser/PrivateHomeWatermark';
 import {
   DownloadRuntimeService,
   ManualDownloadRequestInput,
   PendingDownloadPromptState
 } from '../../services/download/DownloadRuntimeService';
 import { DownloadTaskBoundary } from '../../domain/download/DownloadTypes';
-import { DownloadLocationDirectoryService } from '../../services/download/DownloadLocationDirectoryService';
-import { DownloadSettingsViewModel } from '../../core/download/DownloadSettingsViewModel';
+import { DownloadFolderSettingsService } from '../../services/download/DownloadFolderSettingsService';
 import {
   ExternalNavigationPolicyService
 } from '../../services/web/ExternalNavigationPolicyService';
@@ -1309,6 +1315,7 @@ import {
   ReaderModeApplicationShell
 } from '../../core/browser/ReaderModeApplication';
 import {
+  BROWSER_WINDOW_SAFE_INSETS_REVISION_STORAGE_KEY,
   BrowserWindowAvoidAreaCoordinator,
   BrowserWindowFullscreenInsetRestoreHost,
   BrowserWindowAvoidAreaInsets,
@@ -1492,15 +1499,7 @@ struct BrowserShellPage {
       // otherwise an ad-frame or subresource download drags an unchanged page back to an older URL
       // (and re-loads it with clearHistory), which then survives every foreground resume.
       resolveLiveDocumentUrl: (tabId: string): string => {
-        const controller = this.browserRuntimeLifecyclePort.resolveController(tabId);
-        if (controller === undefined) {
-          return '';
-        }
-        try {
-          return `${controller.getUrl() ?? ''}`.trim();
-        } catch (_error) {
-          return '';
-        }
+        return this.resolveLiveDocumentUrl(tabId);
       },
       applyTabPatch: (tabId: string, patch: BrowserTabRuntimePatch, persistTabs: boolean): void => {
         this.browserTabSwitchCoordinator.applyTabPatch(tabId, patch, {
@@ -1596,6 +1595,7 @@ struct BrowserShellPage {
     readFacts: (): BrowserPrivateSessionCleanupFacts => ({
       tabs: this.tabs,
       pendingDownloadPrompt: this.pendingDownloadPrompt !== undefined,
+      hasPrivateTabsInOtherWindows: BrowserWindowRuntime.hasPrivateTabsOutside(this.currentWindowId),
       currentWindowId: this.currentWindowId
     }),
     clearSwipePreviews: (): void => {
@@ -1624,6 +1624,11 @@ struct BrowserShellPage {
       this.browserPrivateSessionCleanupShell
     );
   private browserPrivateProfileCookieLifecycleHost: BrowserPrivateProfileCookieLifecycleHost = {
+    checkpointRegularCookies: (): void => {
+      if (BrowserWindowRuntime.hasForegroundWindows()) {
+        this.siteDataControlService.checkpointRegularCookies();
+      }
+    },
     isPreserveCookiesOnCloseEnabled: (): boolean => {
       return sharedPreferencesRepository.getPreferences().general.privateModePreserveCookiesOnClose;
     },
@@ -1735,6 +1740,7 @@ struct BrowserShellPage {
       webScrollExperimentSettings: this.webScrollExperimentSettings,
       currentWindowId: this.currentWindowId,
       hostedWebSurfaceSuspended: this.shouldSuspendHostedWebSurface(),
+      chromeSamplingVisible: this.isBrowserShellVisible && this.browserPageForeground && !this.showPageErrorSurface,
       visualSamplingSuppressed: this.isWebPageDrawnUnderTopSafeArea()
     }),
     applyState: (application: BrowserWebActiveSurfaceStateApplication): void => {
@@ -1989,7 +1995,8 @@ struct BrowserShellPage {
       this.userScriptRuntimeCoordinator,
       sharedSitePolicyService,
       this.browserMediaDiscoveryRuntime.mediaFrameRuntimeCoordinator,
-      (): boolean => sharedPreferencesRepository.getPreferences().experiments.swipeNavigationEnabled
+      (): boolean => sharedPreferencesRepository.getPreferences().experiments.swipeNavigationEnabled,
+      (): boolean => this.isWebVideoTakeoverExperimentEnabled()
     );
   private tabScopedEventContextHost: BrowserTabScopedEventContextHost = {
     readFacts: (): BrowserTabScopedEventContextFacts => ({
@@ -2009,7 +2016,19 @@ struct BrowserShellPage {
       this.tabScopedEventContextHost,
       this.browserPrivateProfileLifecycleCoordinator
     );
+  private popupPermissions: BrowserPopupPermissionCoordinator = new BrowserPopupPermissionCoordinator(
+    sharedSitePolicyService, {
+      activeTab: (): BrowserTabState | undefined => this.browserPageForeground && this.isWebPageVisible() ?
+        this.tabManager.getTab(this.tabs, this.activeTabId) : undefined,
+      liveUrl: (tabId: string): string => this.resolveLiveDocumentUrl(tabId),
+      publish: (state: BrowserPopupPromptState): void => {
+        this.popupPrompt = state;
+      },
+      toast: (message: ResourceStr): void => this.showNativeToast(message)
+    }
+  );
   private browserWindowOpenApplicationHost: BrowserWindowOpenApplicationHost = {
+    popupPermissions: this.popupPermissions,
     getWebRuntimeBridge: (): WebRuntimeBridge => this.webRuntimeBridge,
     findTabById: (tabId: string): BrowserTabState | undefined => this.tabManager.getTab(this.tabs, tabId),
     shouldBlockAdPopup: (tabId: string, targetUrl: string): boolean =>
@@ -2270,6 +2289,8 @@ struct BrowserShellPage {
   private browserTabSwitchCoordinator: BrowserTabSwitchCoordinator =
     new BrowserTabSwitchCoordinator(this.tabManager, {
       privateModeLockCoordinator: this.browserPrivateModeLockCoordinator,
+      privateProfileLifecycleCoordinator: this.browserPrivateProfileLifecycleCoordinator,
+      privateProfileCookieLifecycleHost: this.browserPrivateProfileCookieLifecycleHost,
       activeTabShellStateCoordinator: this.browserActiveTabShellStateCoordinator,
       backgroundOpenPromptCoordinator: this.browserBackgroundOpenPromptCoordinator,
       resolveActiveRuntimeSyncCoordinator: (): BrowserActiveRuntimeSyncCoordinator =>
@@ -2699,7 +2720,11 @@ struct BrowserShellPage {
   private browserRootBottomPanelSessionCoordinator: BrowserRootBottomPanelSessionCoordinator =
     new BrowserRootBottomPanelSessionCoordinator({
       publishPresentationSnapshot: (snapshot: BrowserRootBottomPanelPresentationSnapshot): void => {
+        const previous = this.rootBottomPanelPresentationSnapshot?.scrollPresentation;
         this.rootBottomPanelPresentationSnapshot = snapshot;
+        if (previous !== undefined && previous !== snapshot.scrollPresentation && this.isSplitToolbarChromeActiveHere()) {
+          this.refreshWebViewportPresentation();
+        }
       },
       isHomePageVisible: (): boolean => this.showHomePage,
       applyChromePlan: (plan: BrowserRootBottomPanelChromePlan): void => {
@@ -2726,6 +2751,7 @@ struct BrowserShellPage {
       },
       {
         readContext: (): WebpageTranslationApplicationContext => this.buildWebpageTranslationApplicationContext(),
+        documentUpdateDelayMs: (): number => this.browserWebScrollInteractionCoordinator.getDocumentUpdateDelayMs(),
         publishSnapshot: (snapshot: WebpageTranslationApplicationSnapshot): void => {
           this.webpageTranslationApplicationSnapshot = snapshot;
         },
@@ -3656,7 +3682,7 @@ struct BrowserShellPage {
     buildActiveSurfaceConfig: (activeTab?: BrowserTabState): BrowserHostedRuntimeActiveSurfaceConfig => {
       return {
         uiContext: this.getUIContext(),
-        appearancePolicy: this.buildWebAppearancePolicyForTab(activeTab),
+        appearancePolicy: this.buildWebAppearancePolicyForTab(activeTab, true),
         forceEnableWebZoom: this.browserLargeScreenWebZoomCoordinator.resolveForceEnableWebZoom(
           this.webScrollExperimentSettings.forceEnableWebZoom,
           this.browserShellPresentationOperations?.surface() === 'large_screen',
@@ -3681,6 +3707,7 @@ struct BrowserShellPage {
           this.phoneWebZoomForceEnabled
         ),
         textZoomRatio: this.resolveEffectiveWebTextZoomRatio(),
+        networkInterceptEnabled: this.browserSiteControlsRuntimeCoordinator.isNetworkInterceptEnabled(),
         userScriptNativeBridge: this.userScriptRuntimeCoordinator.createNativeBridge(
           runtime.controller,
           tab.id,
@@ -3786,29 +3813,18 @@ struct BrowserShellPage {
   private browserFullscreenInsetRestoreHost: BrowserWindowFullscreenInsetRestoreHost = {
     resolveWindow: (): Promise<window.Window> => window.getLastWindow(this.getAbilityContext()),
     resolveStorage: (): LocalStorage | undefined => this.getSharedStageStorage(),
-    applyRestoredInsets: (_insets: BrowserWindowAvoidAreaInsets): void => {
-      this.webViewportVisualTopInset = this.resolveTargetWebViewportVisualTopInsetPx();
-      this.webViewportVisualTopInsetInitialized = true;
-      this.refreshWebViewportPresentation(this.webViewportVisualTopInset);
+    applyRestoredInsets: (insets: BrowserWindowAvoidAreaInsets): void => {
+      this.applyWindowSafeInsets(insets);
     }
   };
   private browserWebTopImmersionSessionHost: BrowserWebTopImmersionSessionHost = {
-    resolveVisibleTopInsetPx: (): number => this.getWebTopChromeStableInsetPx(),
-    resolveHiddenTopInsetPx: (): number => this.shouldUseSplitToolbarChrome()
-      ? this.resolveChromeRowTopReservePx(false) : 0,
-    applyPresentation: (visible: boolean, targetTopInsetPx: number, _source: string,
-      animationDurationMs: number): void => {
-      if (this.browserPageForeground === false) {
+    applyPresentation: (visible: boolean, _source: string, animationDurationMs: number): void => {
+      if (!this.browserPageForeground) {
         return;
-      }
-      if (!this.webViewportVisualTopInsetInitialized) {
-        this.webViewportVisualTopInset = this.getWebViewportVisualTopInsetPx();
-        this.webViewportVisualTopInsetInitialized = true;
       }
       this.webStatusBarVisible = visible;
       const applyGeometry = (): void => {
-        this.webViewportVisualTopInset = targetTopInsetPx;
-        this.refreshWebViewportPresentation(targetTopInsetPx);
+        this.refreshWebViewportPresentation();
       };
       if (animationDurationMs > 0) {
         this.getUIContext().animateTo({ duration: animationDurationMs, curve: Curve.EaseOut }, applyGeometry);
@@ -4093,12 +4109,15 @@ struct BrowserShellPage {
   private browserAdBlockCoordinator: BrowserAdBlockCoordinator = new BrowserAdBlockCoordinator(sharedAdBlockRepository);
   private browserWebNavigationInterceptionCoordinator: BrowserWebNavigationInterceptionCoordinator =
     new BrowserWebNavigationInterceptionCoordinator({
+      unifiedLinkNavigationCoordinator: this.browserUnifiedLinkNavigationCoordinator,
       adBlockCoordinator: this.browserAdBlockCoordinator,
       telegramWebCompatibilityService: this.telegramWebCompatibilityService,
       webLoadRuntimeCoordinator: this.browserWebLoadRuntimeCoordinator,
       tabScopedEventContextCoordinator: this.tabScopedEventContextCoordinator
     });
   private browserWebNavigationInterceptionHost: BrowserWebNavigationInterceptionHost = {
+    presentHttpsFallbackWarning: (tabId: string, decision: BrowserHttpsFirstFailureDecision): void =>
+      this.browserWebCapabilityPromptApplicationCoordinator.handleHttpsFirstFallbackDecision(tabId, decision),
     isAdBlockCapabilitySupported: (): boolean =>
       this.browserSiteControlsRuntimeCoordinator.isAdBlockCapabilitySupported(),
     isControllerAttached: (): boolean => this.controllerAttached,
@@ -4174,12 +4193,10 @@ struct BrowserShellPage {
   };
   private browserMediaDiscoveryCoordinator: BrowserMediaDiscoveryCoordinator =
     this.browserMediaDiscoveryRuntime.mediaDiscoveryCoordinator;
-  private browserMediaDiscoveryRuntimeContextFactory: BrowserMediaDiscoveryRuntimeContextFactory =
-    new BrowserMediaDiscoveryRuntimeContextFactory(sharedPreferencesRepository);
   private browserMediaDiscoveryHost: BrowserMediaDiscoveryHost = {
     resolveActiveTabId: (): string => this.activeTabId,
     isActiveTab: (tabId: string): boolean => tabId === this.activeTabId,
-    resolvePageUrlForTab: (tabId: string): string => this.tabScopedEventContextCoordinator.resolvePageUrl(tabId),
+    resolvePageUrlForTab: (tabId: string): string => this.resolveMediaUrlForTab(tabId),
     resolvePageTitleForTab: (tabId: string): string => this.tabManager.getTab(this.tabs, tabId)?.title ?? '',
     resolvePrivacyModeForTab: (tabId: string): BrowserSessionPrivacyMode => this.tabScopedEventContextCoordinator.resolvePrivacyMode(tabId),
     buildRuntimeContext: (): BrowserMediaDiscoveryRuntimeContext => this.buildMediaDiscoveryRuntimeContext(),
@@ -4191,7 +4208,10 @@ struct BrowserShellPage {
     showToast: (message: string): void => this.showNativeToast(message)
   };
   private browserMediaRuntimeObservationApplicationHost: BrowserMediaRuntimeObservationApplicationHost = {
-    resolvePageUrl: (tabId: string): string => this.tabScopedEventContextCoordinator.resolvePageUrl(tabId),
+    isVideoTakeoverEnabled: (): boolean => this.isWebVideoTakeoverExperimentEnabled(),
+    resolveCastMedia: (tabId: string, playbackTargetId: string) =>
+      this.browserMediaDiscoveryCoordinator.resolveActivePlaybackCastMedia(tabId, playbackTargetId),
+    resolvePageUrl: (tabId: string): string => this.resolveMediaUrlForTab(tabId),
     resolvePageTitle: (tabId: string): string => this.tabManager.getTab(this.tabs, tabId)?.title ?? '',
     resolvePrivateMode: (tabId: string): boolean => this.browserPrivateProfileLifecycleCoordinator
       .isSessionEphemeralTabState(this.tabManager.getTab(this.tabs, tabId)),
@@ -4212,7 +4232,7 @@ struct BrowserShellPage {
   private browserMediaRuntimeObservationApplicationCoordinator:
     BrowserMediaRuntimeObservationApplicationCoordinator =
     new BrowserMediaRuntimeObservationApplicationCoordinator(
-      this.browserMediaDiscoveryCoordinator,
+      this.browserMediaDiscoveryRuntime.evidenceCoordinator,
       this.arkWebMediaTakeoverCoordinator,
       this.browserTabBackgroundSessionSyncCoordinator,
       this.browserMediaDiscoveryRuntime.mediaFrameRuntimeCoordinator,
@@ -4311,6 +4331,7 @@ struct BrowserShellPage {
     resolveSurfaceFacts: (): BrowserFullscreenSurfaceFacts => this.buildBrowserFullscreenSurfaceFacts(),
     publishPresentation: (presentation: BrowserFullscreenSessionPresentation): void => {
       this.browserFullscreenSessionPresentation = presentation;
+      this.refreshWebViewportPresentation();
       this.syncWebToolbarClearance();
     },
     applyEffect: (effect: BrowserFullscreenSessionEffect): void => {
@@ -4678,10 +4699,11 @@ struct BrowserShellPage {
     isWebPageVisible: (): boolean => this.isWebPageVisible(),
     isWebAppActive: (): boolean => this.webAppSessionSnapshot.activeContext !== undefined && this.isWebPageVisible(),
     publishPresentation: (presentation: BrowserQuickSearchSwitchingPresentation): void => {
+      const heightChanged = this.quickSearchSwitchingPresentation.occupiedHeightPx !== presentation.occupiedHeightPx;
       this.quickSearchSwitchingPresentation = presentation;
-      // The row occupies layout height, so the split frame has to move the page with it. The
-      // floating chrome receives the same change through the top-immersion inset refresh.
-      this.reconcileSplitToolbarViewportReserve('quick-search-row');
+      if (heightChanged) {
+        this.refreshWebViewportPresentation();
+      }
     }
   };
   private browserQuickSearchSwitchingCoordinator: BrowserQuickSearchSwitchingCoordinator =
@@ -4780,11 +4802,12 @@ struct BrowserShellPage {
     });
   private browserWebToolbarClearanceCoordinator: BrowserWebToolbarClearanceCoordinator =
     new BrowserWebToolbarClearanceCoordinator({
+      resolvePageUrl: (tabId: string): string => this.browserRuntimeLifecyclePort.resolvePageUrl(tabId),
       readFacts: () => ({
         tabId: this.activeTabId,
         overlayActive: this.isFloatingWebToolbarOverlayActive(),
         viewportReserved: this.webBottomSafeAreaInsetVp > 0 &&
-          this.resolveWebViewportVisualBottomInsetVp() > 0,
+          this.webViewportPresentation.reservedBottomInsetPx > 0,
         bottomLiftVp: this.resolveCockpitFloatingChromeBottomLiftVp()
       }),
       runScript: (tabId: string, script: string): void => {
@@ -5547,7 +5570,8 @@ struct BrowserShellPage {
     );
   private browserSearchInvocationSurfaceConnection: BrowserSearchInvocationSurfaceConnection =
     new BrowserSearchInvocationSurfaceConnection(this.browserSearchInvocationHostRouter);
-  private webAppearancePolicy: WebAppearancePolicy = resolveWebAppearancePolicy();
+  private webAppearanceCoordinator: BrowserWebAppearanceCoordinator =
+    new BrowserWebAppearanceCoordinator(this.themePaletteService, sharedSavedSiteSettingRepository);
   private browserUserAgentService: BrowserUserAgentService = new BrowserUserAgentService();
   private browserBrowsingIdentityPolicyCoordinator: BrowserBrowsingIdentityPolicyCoordinator =
     new BrowserBrowsingIdentityPolicyCoordinator(
@@ -5903,7 +5927,7 @@ struct BrowserShellPage {
   @State largeScreenWebZoomDialogSnapshot: BrowserLargeScreenWebZoomSnapshot =
     createBrowserLargeScreenWebZoomSnapshot();
   @State themeModeActionVersion: number = 0;
-  @State arkWebMediaTakeoverRevision: number = 0;
+  @State @Watch('handleVideoViewportChange') arkWebMediaTakeoverRevision: number = 0;
   @State gestureOnboardingPromptState: BrowserGestureOnboardingTopPromptState =
     HIDDEN_BROWSER_GESTURE_ONBOARDING_TOP_PROMPT_STATE;
   @State urlThreatNoticeState: BrowserUrlThreatNoticeState = HIDDEN_BROWSER_URL_THREAT_NOTICE_STATE;
@@ -6103,7 +6127,7 @@ struct BrowserShellPage {
   @State @Watch('applyRememberedWebTextZoomForCurrentUrl') currentUrl: string = '';
   @State pendingWebUrl: string = '';
   @State currentTitle: string = 'Aira';
-  @State @Watch('reconcileShellTabPresentation') showHomePage: boolean = true;
+  @State @Watch('handleShellPresentationRevisionChange') showHomePage: boolean = true;
   @State coldStartDeferredSurfaceContentMounted: boolean = false;
   private coldStartDeferredContentMountGeneration: number = 0;
   // Once the Home surface has painted, keep it resident behind web tabs so opening
@@ -6285,7 +6309,6 @@ struct BrowserShellPage {
   @State browserLargeScreenOmniboxPresentation: BrowserLargeScreenOmniboxPresentation =
     createBrowserLargeScreenOmniboxPresentation();
   @State webStatusBarVisible: boolean = true;
-  @State webViewportVisualTopInset: number = 0;
   @State webViewportPresentation: BrowserWebViewportPresentationState =
     BrowserWebViewportCoordinator.resolvePresentation({
       hostHeightPx: 844,
@@ -6294,11 +6317,15 @@ struct BrowserShellPage {
       largeScreenShellActive: false,
       nativeVideoTakeoverActive: false
     });
-  private webViewportVisualTopInsetInitialized: boolean = false;
+  private viewportTabId: string = '';
+  private windowInsetRequestGeneration: number = 0;
+  @LocalStorageProp(BROWSER_WINDOW_SAFE_INSETS_REVISION_STORAGE_KEY) @Watch('handleWindowSafeInsetsChange')
+  private windowSafeInsetsRevision: number = 0;
   @State siteControlsApplicationSnapshot: BrowserSiteControlsApplicationSnapshot =
     this.browserSiteControlsRuntimeCoordinator.getApplicationSnapshot();
   @State currentWindowId: string = MAIN_WINDOW_ID;
   @State webTopSafeAreaPageBackdropColor: string = '';
+  @State private webToolbarPalette: BrowserWebToolbarPalette | undefined = undefined;
   private browserChromeRuntimeState: BrowserChromeRuntimeState = this.browserChromeRuntimeCoordinator.createState();
   private browserBottomChromeScrollCoordinator: BrowserBottomChromeScrollCoordinator =
     new BrowserBottomChromeScrollCoordinator();
@@ -6309,8 +6336,8 @@ struct BrowserShellPage {
       addressFocused: this.webBottomAddressFocused,
       currentDetent: this.rootBottomAddressPanelDetent,
       currentPresentation: this.rootBottomPanelPresentationSnapshot.scrollPresentation,
-      bottomToolbarPinnedBySafeArea: !this.shouldUseSplitToolbarChrome() &&
-        this.webViewportPresentation.reservedBottomInsetPx > 0,
+      bottomToolbarPinnedBySafeArea: this.webViewportPresentation.reservedBottomInsetPx > 0 &&
+        !this.shouldUseSplitToolbarChrome(),
       tabsSheetVisible: this.showTabsSheet,
       webAppImmersiveMode: this.isWebAppImmersiveMode(),
       fullScreenModeEnabled: this.browserFullscreenSessionPresentation.fullScreenModeEnabled,
@@ -6318,8 +6345,17 @@ struct BrowserShellPage {
       experimentSettings: this.webScrollExperimentSettings
     }),
     applyBottomChromeDecision: (decision: BrowserBottomChromeWebScrollDecision): void => {
+      if (decision.changed && (decision.reason === 'scroll_hide' || decision.reason === 'scroll_reveal') &&
+        this.isSplitToolbarChromeActiveHere()) {
+        this.getUIContext().animateTo({
+          duration: SPLIT_TOOLBAR_SCROLL_COLLAPSE_DURATION_MS,
+          curve: Curve.EaseOut
+        }, () => {
+          this.browserRootBottomPanelSessionCoordinator.applyWebScrollDecision(decision);
+        });
+        return;
+      }
       this.browserRootBottomPanelSessionCoordinator.applyWebScrollDecision(decision);
-      this.syncSplitToolbarScrollViewport(decision.changed);
     }
   };
   private browserWebScrollInteractionCoordinator: BrowserWebScrollInteractionCoordinator =
@@ -6457,6 +6493,7 @@ struct BrowserShellPage {
   @State sitePermissionDialogPresentation: BrowserSitePermissionDialogPresentation =
     createEmptyBrowserSitePermissionDialogPresentation();
   @State sitePermissionPromptVisible: boolean = false;
+  @State popupPrompt: BrowserPopupPromptState = hiddenPopupPrompt();
   @State siteReportReasonId: SiteReportReasonId = this.siteReportDialogViewModel.getDefaultReasonId();
   @State siteReportRemark: string = '';
   @State documentViewerFileInfoDialogInfo: DocumentViewerFileInfo = {
@@ -6479,7 +6516,7 @@ struct BrowserShellPage {
   @State homePrivacyMode: BrowserSessionPrivacyMode = 'regular';
   @State homeDataScope: BrowserDataScope = 'profile_persistent';
   @StorageLink(BROWSER_SHELL_PRESENTATION_REVISION_STORAGE_KEY)
-  @Watch('reconcileShellTabPresentation')
+  @Watch('handleShellPresentationRevisionChange')
   private browserShellPresentationRevision: number = 0;
   @State private largeScreenWebZoomRevision: number = 0;
   @State @Watch('reconcileShellTabPresentation') activeTabId: string = '';
@@ -6660,6 +6697,7 @@ struct BrowserShellPage {
     cornerRadius: CENTERED_DIALOG_CORNER_RADIUS_VP,
     width: resolveCenteredDialogControllerWidth('xs'),
     autoCancel: true,
+    onDidAppear: (): void => this.browserPageShareCoordinator.handleDidAppear(),
     onWillDisappear: (): void => this.browserPageShareCoordinator.handleWillDisappear(),
     onDidDisappear: (): void => this.browserPageShareCoordinator.handleDidDisappear()
   });
@@ -6678,6 +6716,7 @@ struct BrowserShellPage {
   );
   private browserRootBottomPanelActionApplication: BrowserRootBottomPanelFixedActionApplication =
     new BrowserRootBottomPanelFixedActionApplication({
+      terminationService: new BrowserApplicationTerminationService(),
       activeTabRuntimeRestoreCoordinator: this.browserActiveTabRuntimeRestoreCoordinator,
       appProxyQuickSheetCoordinator: this.appProxyQuickSheetCoordinator,
       bookmarkActionCoordinator: this.browserBookmarkActionCoordinator,
@@ -6752,6 +6791,7 @@ struct BrowserShellPage {
     setBrowserShellVisible: (visible: boolean): void => {
       this.isBrowserShellVisible = visible;
       if (!visible) {
+        this.browserMediaDiscoveryCoordinator.cancelResourceScan(this.browserMediaDiscoveryHost);
         this.browserAddressBarTabSwipeCoordinator.cancel();
       }
       this.browserWebBottomSafeAreaCoordinator.setVisible(visible);
@@ -6773,7 +6813,6 @@ struct BrowserShellPage {
     },
     syncDownloadBoundary: (): void => this.syncDownloadBoundary(),
     applyInitialWebPresentation: (): void => {
-      this.webAppearancePolicy = this.buildWebAppearancePolicy();
       this.webRuntimeBootstrapConfig = this.buildWebRuntimeBootstrapConfig();
       this.refreshWebViewportPresentation();
     },
@@ -6786,23 +6825,24 @@ struct BrowserShellPage {
       this.syncWebBottomSafeAreaEnabled();
       this.browserWebBottomSafeAreaCoordinator.requestCheck(this.activeTabId);
       this.syncWebToolbarClearance();
-      if (isSplitFamilyStyle(this.toolbarChromeStyle) && !this.isLargeScreenShellFamilyActive()) {
-        this.browserWebScrollInteractionCoordinator.applyBottomToolbarScrollBehavior(
-          resolveSplitToolbarScrollBehavior(appearance.bottomToolbarScrollBehavior),
-          this.activeTabId
-        );
-      }
+      const split = isSplitFamilyStyle(this.toolbarChromeStyle) && !this.isLargeScreenShellFamilyActive();
+      this.browserWebScrollInteractionCoordinator.applyBottomToolbarScrollBehavior(
+        split ? resolveSplitToolbarScrollBehavior(appearance.bottomToolbarScrollBehavior) :
+          appearance.bottomToolbarScrollBehavior, this.activeTabId
+      );
       this.noteSplitAddressBarScroll(this.activeTabId, this.browserWebScrollInteractionCoordinator.getLastScrollY(), false);
       this.browserWebTopImmersionSessionCoordinator.syncPolicy('appearance');
-      this.alignWebViewportVisualTopInsetAfterSafeAreaSync(true, true);
-      // The alignment stays out of the web viewport while the status bar is hidden, so the split
-      // rows still have to take their reserve back after a style change.
-      this.reconcileSplitToolbarViewportReserve('appearance');
+      this.refreshWebViewportPresentation();
       this.syncSearchInvocationPresentationHost();
       this.noteBottomToolbarGuideBrowsingSurface();
     },
     applyExperimentSettings: (settings: BrowserExperimentSettings): void => {
+      const wasEnabled = this.webScrollExperimentSettings.webVideoTakeoverEnabled;
       this.webScrollExperimentSettings = settings;
+      if (wasEnabled && !settings.webVideoTakeoverEnabled) {
+        this.browserWebHostCoordinator.disableVideoTakeover();
+        this.browserMediaRuntimeObservationApplicationCoordinator.disableVideoTakeover();
+      }
       this.browserWebSwipeNavigationCoordinator.sync(this.tabs.map((tab: BrowserTabState): string => tab.id));
       this.syncWebBottomSafeAreaEnabled();
       this.webScrollSmoothModeRuntimeEnabled = settings.pauseWebAnimationsDuringScroll ||
@@ -6890,7 +6930,6 @@ struct BrowserShellPage {
       proxyAuthRefreshCoordinator: this.browserProxyAuthRefreshCoordinator,
       proxyRuntimeRefreshHost: this.browserProxyRuntimeRefreshHost,
       runtimeRefreshStateSink: this.browserRuntimeRefreshStateSink,
-      mediaDiscoveryRuntimeContextFactory: this.browserMediaDiscoveryRuntimeContextFactory,
       smartGripCoordinator: this.browserSmartGripCoordinator,
       webLayerGeometryStore: this.browserWebLayerGeometryStore,
       runtimeCoolingTickMs: RUNTIME_COOLING_TICK_MS,
@@ -6906,10 +6945,8 @@ struct BrowserShellPage {
   @State elementInspectionOutlineMenuOpen: boolean = false;
   @State elementInspectionOutlineMenuDismissSerial: number = 0;
   aboutToAppear(): void {
+    this.browserPageForeground = true;
     AppStorage.setOrCreate(CENTERED_HOME_SEARCH_GEOMETRY_OPEN_KEY, false);
-    this.featureGateCoordinator.bindStorePriceRefresh((): void => {
-      this.refreshFeatureGateStorePrice();
-    });
     this.nationalDayOfferCoordinator.scheduleEvaluation();
     dismissOnboardingStackIfRequested();
     this.browserDownloadConfirmOverlayCoordinator.setDownloadLocationPicker(
@@ -6925,6 +6962,9 @@ struct BrowserShellPage {
     const initialViewport = BrowserWindowRuntime.resolveInitialShellViewport(storage);
     this.rootViewportWidth = initialViewport.width;
     this.rootViewportHeight = initialViewport.height;
+    // EntryAbility has already measured this window. Use its top inset while
+    // the first asynchronous window query is still in flight.
+    this.readWindowSafeInsets(this.browserWindowAvoidAreaCoordinator.readStorage(storage));
     this.refreshRootBottomPanelLayoutState();
     this.showHomePage = BrowserWindowRuntime.consumeInitialHomeSurfaceVisibility(storage);
     this.tabManager.connect(BrowserWindowRuntime.connectTabManagerSession(storage));
@@ -6953,7 +6993,12 @@ struct BrowserShellPage {
   }
 
   aboutToDisappear(): void {
+    this.popupPermissions.reset();
+    this.browserPageForeground = false;
+    this.browserMediaDiscoveryCoordinator.cancelResourceScan(this.browserMediaDiscoveryHost);
+    this.cancelWindowInsetRequests();
     this.featureGatePurchaseCoordinator.cancelPurchaseConsent();
+    this.browserWebCapabilityPromptApplicationCoordinator.dismissPendingSystemPermissionSettingsPrompt();
     this.browserVolumeKeyAudioService.stop();
     AppStorage.setOrCreate(CENTERED_HOME_SEARCH_GEOMETRY_OPEN_KEY, false);
     this.setHuaweiPaymentLaunchVisible(false);
@@ -6997,6 +7042,7 @@ struct BrowserShellPage {
     this.browserWebTopImmersionSessionCoordinator.holdCoveredStatusBarForPageReturn();
     this.browserShellLifecycleCoordinator.handlePageShow();
     this.syncBottomPanelStatusBarStyle(true);
+    this.browserPageChromeThemeSamplingCoordinator.resumeTab(this.activeTabId);
     this.browserWebBottomSafeAreaCoordinator.setVisible(true);
     this.noteBottomToolbarGuideBrowsingSurface();
     void this.checkClientUpdatePolicy();
@@ -7015,6 +7061,7 @@ struct BrowserShellPage {
   }
 
   onPageHide(): void {
+    this.popupPermissions.reset();
     this.featureGatePurchaseCoordinator.cancelPurchaseConsent();
     this.browserPageShareCoordinator.close();
     this.browserBackgroundOpenPromptCoordinator.dismissAll();
@@ -7022,6 +7069,8 @@ struct BrowserShellPage {
     this.homeWallpaperPageForeground = false;
     this.browserWebTopImmersionSessionCoordinator.cancelCoveredStatusBarHold();
     this.browserPageForeground = false;
+    this.browserMediaDiscoveryCoordinator.cancelResourceScan(this.browserMediaDiscoveryHost);
+    this.cancelWindowInsetRequests();
     this.browserWebSwipeNavigationCoordinator.reset();
     this.homeWallpaperPlaybackGate.handlePageHide((enabled: boolean): void => {
       this.homeVideoPlaybackEnabled = enabled;
@@ -7120,6 +7169,24 @@ struct BrowserShellPage {
 
       this.buildNovelReaderSurface()
 
+      if (this.popupPrompt.visible && this.isWebPageVisible() && !this.showTabsSheet &&
+        !this.browserSearchSuggestionSnapshot.homeSearchOverlayVisible &&
+        !this.browserTransientSurfaceSnapshot.activeCustomBottomSurfaceVisible &&
+        this.browserTransientSurfaceSnapshot.systemSheet.type === 'none' && !this.externalNavigationPromptState.visible &&
+        !this.browserFullscreenSessionPresentation.fullScreenModeEnabled && !this.sitePermissionPromptVisible &&
+        !this.manualElementHideSelectionPresentation.active && !this.readerModeSessionSnapshot.state.visible &&
+        !this.webContextMenuPresentation.state.visible && this.pendingDownloadPrompt === undefined) {
+        BrowserPopupPermissionPrompt({
+          state: this.popupPrompt,
+          viewportWidth: this.rootViewportWidth,
+          minimumTop: this.resolveStoredEffectiveTopChromeInsetVp(),
+          placement: this.bottomPromptPlacement(),
+          onAction: (id, action): void => {
+            void this.popupPermissions.respond(id, action);
+          }
+        })
+      }
+
       if (this.buildTopFloatingPromptHostState().mounted) {
         this.buildTopFloatingPromptHost()
       }
@@ -7138,32 +7205,34 @@ struct BrowserShellPage {
         })
       }
 
-      BrowserArkWebMediaTakeoverFloatingButtonHost({
-        state: this.arkWebMediaTakeoverCoordinator.buildNativeActionToolbarState(
-          this.activeTabId,
-          this.isWebPageVisible() && this.browserPageForeground && this.isWebVideoTakeoverExperimentEnabled() &&
-            !this.showTabsSheet && !this.isVideoTakeoverBlockingSurfaceVisible() &&
-            !this.browserFullscreenSessionPresentation.fullScreenModeEnabled &&
-            !this.manualElementHideSelectionPresentation.active && !this.sitePermissionPromptVisible &&
-            !this.clientUpdatePolicyState.required &&
-            !this.browserPrivateModeLockCoordinator.shouldShowOverlay(
-              this.privateModeLockSessionSnapshot, this.tabScopedEventContextCoordinator.isCurrentBoundaryPrivate()),
-          this.resolveEffectiveWebLayerRect(),
-          resolveVideoActionToolbarBottomInset(this.resolveEffectiveWebLayerRect(), this.rootViewportHeight,
-            this.resolveErrorDocumentBottomInsetVp(this.activeTabId), resolveWebToolbarClearanceVp({
-              overlayActive: this.isFloatingWebToolbarOverlayActive(),
-              viewportReserved: false,
-              bottomLiftVp: this.resolveCockpitFloatingChromeBottomLiftVp()
-            })),
-          this.arkWebMediaTakeoverRevision
-        ),
-        layerIndex: 5,
-        onAction: (identity, action): void => {
-          void this.arkWebMediaTakeoverCoordinator.handleNativeActionToolbarAction(
-            this.activeTabId, identity, action, this.isWebVideoTakeoverExperimentEnabled(),
-            this.arkWebMediaLaunchHost, this.arkWebMediaAssistantPlayerHost);
-        }
-      })
+      if (AIRA_VIDEO_TAKEOVER_ENABLED) {
+        BrowserArkWebMediaTakeoverFloatingButtonHost({
+          state: this.arkWebMediaTakeoverCoordinator.buildNativeActionToolbarState(
+            this.activeTabId,
+            this.isWebPageVisible() && this.browserPageForeground && this.isWebVideoTakeoverExperimentEnabled() &&
+              !this.showTabsSheet && !this.isVideoTakeoverBlockingSurfaceVisible() &&
+              !this.browserFullscreenSessionPresentation.fullScreenModeEnabled &&
+              !this.manualElementHideSelectionPresentation.active && !this.sitePermissionPromptVisible &&
+              !this.clientUpdatePolicyState.required &&
+              !this.browserPrivateModeLockCoordinator.shouldShowOverlay(
+                this.privateModeLockSessionSnapshot, this.tabScopedEventContextCoordinator.isCurrentBoundaryPrivate()),
+            this.resolveEffectiveWebLayerRect(),
+            resolveVideoActionToolbarBottomInset(this.resolveEffectiveWebLayerRect(), this.rootViewportHeight,
+              this.resolveErrorDocumentBottomInsetVp(this.activeTabId), resolveWebToolbarClearanceVp({
+                overlayActive: this.isFloatingWebToolbarOverlayActive(),
+                viewportReserved: false,
+                bottomLiftVp: this.resolveCockpitFloatingChromeBottomLiftVp()
+              })),
+            this.arkWebMediaTakeoverRevision
+          ),
+          layerIndex: 5,
+          onAction: (identity, action): void => {
+            void this.arkWebMediaTakeoverCoordinator.handleNativeActionToolbarAction(
+              this.activeTabId, identity, action, this.isWebVideoTakeoverExperimentEnabled(),
+              this.arkWebMediaLaunchHost, this.arkWebMediaAssistantPlayerHost);
+          }
+        })
+      }
 
       if (this.clientUpdatePolicyState.required) {
         ClientUpdateRequiredOverlay({
@@ -7446,7 +7515,6 @@ struct BrowserShellPage {
       })
 
       BrowserShellPrimarySurfaceHost({
-        presentationSurface: this.browserShellPresentationOperations?.surface(),
         presentationSnapshot: this.resolveBrowserShellPresentationSnapshot(
           this.browserShellPresentationRevision
         ),
@@ -7515,11 +7583,22 @@ struct BrowserShellPage {
     .zIndex(this.shouldShowLivePageDuringCardMorph() ? TABS_OVERVIEW_OVERLAY_Z_INDEX + 30 : 0)
   }
 
+  private handleShellPresentationRevisionChange(): void {
+    this.reconcileShellTabPresentation();
+  }
+
   private reconcileShellTabPresentation(): void {
     this.webContextMenuCoordinator?.handleActiveTabChanged(this.activeTabId);
+    if (this.viewportTabId !== this.activeTabId) {
+      this.popupPermissions?.reset();
+      this.viewportTabId = this.activeTabId;
+      this.splitAddressBarImmersionScrollCoordinator.reset();
+    }
     this.browserAddressBarTabSwipeCoordinator.reconcile();
-    this.browserWebBottomSafeAreaCoordinator.retainTabs(this.tabs.map((tab: BrowserTabState): string => tab.id));
-    this.browserWebToolbarClearanceCoordinator.retainTabs(this.tabs.map((tab: BrowserTabState): string => tab.id));
+    const tabIds = this.tabs.map((tab: BrowserTabState): string => tab.id);
+    this.tabsOverviewSessionCoordinator.stackOrder.reconcile(tabIds, this.activeTabId);
+    this.browserWebBottomSafeAreaCoordinator.retainTabs(tabIds);
+    this.browserWebToolbarClearanceCoordinator.retainTabs(tabIds);
     this.browserWebBottomSafeAreaCoordinator.reconcile();
     if (this.showHomePage) {
       this.homeSurfacePaintedOnce = true;
@@ -7553,12 +7632,9 @@ struct BrowserShellPage {
       this.isWebPageVisible()
     );
     this.publishCustomHomepageTabCount();
-    // The installed Web App surface owns its top reserve instead of inheriting the browser chrome
-    // frame's. Entering it (or resizing the window while it is up) has no top-immersion reveal that
-    // would move the page onto the new target, so the reserve is aligned here.
-    if (this.isWebAppSurfaceActive()) {
-      this.alignWebViewportVisualTopInsetAfterSafeAreaSync(false, true);
-    }
+    // A restored tab can replace a document or Home without resizing the window or
+    // changing system bar visibility. Commit its own frame before it becomes visible.
+    this.refreshWebViewportPresentation();
   }
 
   private resolveBrowserShellPresentationSnapshot(
@@ -7573,7 +7649,6 @@ struct BrowserShellPage {
       wallpaperState: this.resolveHomeWallpaperPresentationState(),
       darkModeActive: this.resolveHomeWallpaperDarkModeActive(),
       themeBackgroundColor: this.resolveHomeRootBackgroundColor(),
-      privateModeVisible: this.tabScopedEventContextCoordinator.isCurrentBoundaryPrivate(),
       frameWidth: this.rootViewportWidth,
       frameHeight: this.rootViewportHeight
     })
@@ -7711,10 +7786,26 @@ struct BrowserShellPage {
   }
 
   private resolveTopFloatingPromptFrame(): BrowserTopFloatingPromptFrame {
+    const state = this.buildTopFloatingPromptHostState();
     return resolveBrowserTopFloatingPromptFrame(
-      this.buildTopFloatingPromptHostState(),
-      this.rootViewportWidth
+      state,
+      this.rootViewportWidth,
+      state.activeKind === 'external_navigation' ? this.bottomPromptPlacement() : undefined
     );
+  }
+
+  private bottomPromptPlacement(): ExternalNavigationPromptPlacement {
+    return {
+      viewportHeightVp: this.rootViewportHeight,
+      safeBottomVp: this.homeBottomSafeInsetVp,
+      keyboardVp: this.rootKeyboardInsetVp,
+      reservedBottomVp: this.webViewportPresentation.reservedBottomInsetPx,
+      toolbarOverlapVp: resolveWebToolbarClearanceVp({
+        overlayActive: this.isFloatingWebToolbarOverlayActive(),
+        viewportReserved: false,
+        bottomLiftVp: this.resolveCockpitFloatingChromeBottomLiftVp() + this.rootAddressKeyboardOverlayInsetVp
+      })
+    };
   }
 
   private buildTopFloatingPromptHostState(): BrowserTopFloatingPromptHostState {
@@ -7817,7 +7908,8 @@ struct BrowserShellPage {
       overlayHeightPx: this.webViewportPresentation.topSafeOverlayHeightPx,
       surfaceColor: this.getWebViewportTopSafeAreaBackgroundColor(),
       colorTransitionDurationMs: WEB_TOP_SAFE_AREA_COLOR_TRANSITION_MS,
-      quickSearchPresentation: this.quickSearchSwitchingPresentation,
+      quickSearchPresentation: this.isWebAppSurfaceActive() ?
+        createHiddenBrowserQuickSearchSwitchingPresentation() : this.quickSearchSwitchingPresentation,
       onSelectQuickSearchEngine: (engineId: string) =>
         this.browserQuickSearchSwitchingCoordinator.selectEngine(engineId)
     })
@@ -8472,6 +8564,14 @@ struct BrowserShellPage {
     });
   }
 
+  private handleVideoViewportChange(): void {
+    const fillsParent = this.isAssistantVideoTakeoverActive() ||
+      (this.isLargeScreenShellFamilyActive() && !this.isWebAppSurfaceActive());
+    if (this.webViewportPresentation.fillParentHeight !== fillsParent) {
+      this.refreshWebViewportPresentation();
+    }
+  }
+
   private isAssistantVideoTakeoverActive(): boolean {
     return this.arkWebMediaTakeoverCoordinator.getAssistantPlayerState(this.arkWebMediaTakeoverRevision).active;
   }
@@ -8597,41 +8697,52 @@ struct BrowserShellPage {
   }
 
   private syncBottomPanelStatusBarStyle(forceApply: boolean = false): void {
-    this.refreshWebTopSafeAreaPageBackdropColor();
+    const preferences = sharedPreferencesRepository.getPreferences();
+    const mode = this.browserThemeModeCoordinator.resolveEffectiveMode(preferences.themeMode);
+    const underStrip = this.isWebPageDrawnUnderTopSafeArea();
+    const readerVisible = this.readerModeSessionSnapshot.state.visible;
+    const input: BrowserStatusBarContentStyleInput = {
+      state: this.browserChromeRuntimeState,
+      activeTabId: this.activeTabId,
+      webPageVisible: !this.showHomePage,
+      pageDrawnUnderTopSafeArea: underStrip,
+      resolvedThemeMode: mode,
+      readerModeVisible: readerVisible,
+      readerModeTheme: readerVisible ? this.articleReadingSession.resolveEffectiveTheme(
+        this.browserThemeModeCoordinator.resolveEffectiveMode('system')
+      ) : 'light',
+      homePageVisible: this.showHomePage,
+      homeWallpaperState: this.showHomePage ?
+        this.resolveHomeWallpaperPresentationState() : DEFAULT_HOME_WALLPAPER_PRESENTATION_STATE,
+      homeThemeBackgroundColor: this.themedHomeBackground,
+      homeForegroundTone: this.showHomePage ? this.readHomeContentThemePresentation().tone : undefined,
+      webVideoControllerActive: false,
+      bottomPanelHigh: false,
+      bottomPanelVisible: this.isRootBottomPanelEffectiveHomeMode() || this.isRootBottomPanelEffectiveWebMode()
+    };
+    const color = this.browserChromeRuntimeCoordinator.resolveWebTopSafeAreaBackdropColor(input);
+    if (this.webTopSafeAreaPageBackdropColor !== color) {
+      this.webTopSafeAreaPageBackdropColor = color;
+    }
+    const palette = resolveWebToolbarPalette(color, mode, preferences.appearance.toolbarChromeStyle,
+      preferences.appearance.toolbarPageColorEnabled && !this.showPageErrorSurface &&
+        !this.isLargeScreenShellFamilyActive() && !this.isWebAppSurfaceActive(),
+      this.webToolbarPalette);
+    if (this.webToolbarPalette?.background !== palette?.background) {
+      this.webToolbarPalette = palette;
+    }
     this.browserStatusBarStyleService.applyLightContentStyle(
       getContext(this) as common.UIAbilityContext,
-      this.shouldUseLightStatusBarContent(),
+      this.browserChromeRuntimeCoordinator.shouldUseLightStatusBarContent(input, color, palette?.lightContent),
       forceApply
+    );
+    this.browserPageChromeThemeSamplingCoordinator.syncAppearance(
+      mode, mode === 'dark' && preferences.appearance.forceDarkWebContentEnabled !== false, underStrip
     );
   }
 
   private restoreBottomPanelStatusBarStyle(): void {
     this.browserStatusBarStyleService.restoreDefaultStyle(getContext(this) as common.UIAbilityContext);
-  }
-
-  private shouldUseLightStatusBarContent(): boolean {
-    const preferences = sharedPreferencesRepository.getPreferences();
-    const homeForegroundTone = this.showHomePage ?
-      this.readHomeContentThemePresentation().tone :
-      undefined;
-    return this.browserChromeRuntimeCoordinator.shouldUseLightStatusBarContent({
-      state: this.browserChromeRuntimeState,
-      activeTabId: this.activeTabId,
-      webPageVisible: !this.showHomePage,
-      pageDrawnUnderTopSafeArea: this.isWebPageDrawnUnderTopSafeArea(),
-      resolvedThemeMode: this.browserThemeModeCoordinator.resolveEffectiveMode(preferences.themeMode),
-      readerModeVisible: this.readerModeSessionSnapshot.state.visible,
-      readerModeTheme: this.articleReadingSession.resolveEffectiveTheme(
-        this.browserThemeModeCoordinator.resolveEffectiveMode('system')
-      ),
-      homePageVisible: this.showHomePage,
-      homeWallpaperState: this.resolveHomeWallpaperPresentationState(),
-      homeThemeBackgroundColor: this.themedHomeBackground,
-      homeForegroundTone: homeForegroundTone,
-      webVideoControllerActive: false,
-      bottomPanelHigh: false,
-      bottomPanelVisible: this.isRootBottomPanelEffectiveHomeMode() || this.isRootBottomPanelEffectiveWebMode()
-    });
   }
 
   private buildRootBottomPanelTransientSheetFacts(): BrowserRootBottomPanelTransientSheetFacts {
@@ -8744,11 +8855,6 @@ struct BrowserShellPage {
     return this.browserShellPresentationOperations?.surface() === 'web_app';
   }
 
-  /** The large-screen shell itself is the surface; the installed Web App surface is not it. */
-  private isLargeScreenShellSurfaceActive(): boolean {
-    return this.isLargeScreenShellFamilyActive() && !this.isWebAppSurfaceActive();
-  }
-
   /**
    * Top clearance the installed Web App surface keeps, in vp. The window's own avoid-area geometry
    * (getWindowAvoidArea for the status bar and the punch hole, kept live by avoidAreaChange) is the
@@ -8785,70 +8891,7 @@ struct BrowserShellPage {
     this.webAppSessionSnapshot = snapshot;
     this.browserWebTopImmersionSessionCoordinator.syncPolicy(source);
     this.browserQuickSearchSwitchingCoordinator.refreshEligibility(source);
-    // The Web App surface computes its own status-bar clearance, and the browser chrome the page
-    // was carrying is not part of it. Reveal-of-the-strip is skipped while scroll immersion is on,
-    // so the new reserve is applied directly.
-    this.alignWebViewportVisualTopInsetAfterSafeAreaSync(false, true);
-  }
-
-  private getWebTopChromeStableInsetPx(): number {
-    // This is the target a status bar reveal applies, so it always counts the strip the status bar
-    // will keep, and it never drops the rows or the chrome stacked above the page.
-    return this.resolveChromeRowTopReservePx(true);
-  }
-
-  /**
-   * Top edge the web page keeps for the chrome that this frame really paints. The split address
-   * row and the stacked chrome rows (the quick search row) are hard top chrome inside a split
-   * frame, so their height adds up instead of one replacing the other.
-   */
-  private resolveChromeRowTopReservePx(statusBarVisible: boolean): number {
-    if (this.isWebAppSurfaceActive()) {
-      // The installed Web App paints no chrome of its own, so its top edge is the window's
-      // system safe area alone. Reading the split/dock frame here would stack the address row
-      // and the quick-search row that this surface never paints, and the large-screen shell
-      // branch below would drop the strip entirely, because that shell's chrome is unmounted
-      // too. Both are wrong for this surface, so it is decided before either.
-      return this.resolveWebAppTopSafeAreaReservePx(statusBarVisible);
-    }
-    if (this.isLargeScreenShellFamilyActive()) {
-      // The large-screen shell owns its own chrome and keeps its web viewport at the top edge.
-      return 0;
-    }
-    const splitFrameActive = this.isSplitToolbarChromeActiveHere();
-    const rowsOnScreen = this.shouldUseSplitToolbarChrome() && !this.shouldCollapseSplitToolbarBars();
-    return resolveSplitToolbarWebReserve({
-      statusBarStripVp: this.resolveStatusBarStripInsetPx(),
-      statusBarVisible: statusBarVisible,
-      stackedChromeHeightVp: this.quickSearchSwitchingPresentation.occupiedHeightPx,
-      addressRowSafeInsetVp: this.homeTopSafeInsetVp,
-      bottomRowSafeInsetVp: this.homeBottomSafeInsetVp,
-      contentGapVp: WEB_TOP_CHROME_CONTENT_GAP_VP,
-      // The dock frame has no top row: its search pill lives in the bottom block, so the page
-      // never clears an address row for it.
-      addressRowPainted: rowsOnScreen && splitFrameActive && !this.usesDockToolbarChrome() &&
-        !this.splitAddressBarCollapsedByImmersion,
-      bottomRowPainted: rowsOnScreen && splitFrameActive,
-      bottomBlockHeightVp: this.resolveBottomChromeBlockVp()
-    }).topVp;
-  }
-
-  /** Bottom edge the web page keeps for the bottom row (or dock block) that is on screen. */
-  private resolveChromeRowBottomReservePx(): number {
-    const splitFrameActive = this.isSplitToolbarChromeActiveHere();
-    const rowsOnScreen = this.shouldUseSplitToolbarChrome() && !this.shouldCollapseSplitToolbarBars();
-    return resolveSplitToolbarWebReserve({
-      statusBarStripVp: this.resolveStatusBarStripInsetPx(),
-      statusBarVisible: true,
-      stackedChromeHeightVp: this.quickSearchSwitchingPresentation.occupiedHeightPx,
-      addressRowSafeInsetVp: this.homeTopSafeInsetVp,
-      bottomRowSafeInsetVp: this.homeBottomSafeInsetVp,
-      contentGapVp: WEB_TOP_CHROME_CONTENT_GAP_VP,
-      addressRowPainted: rowsOnScreen && splitFrameActive && !this.usesDockToolbarChrome() &&
-        !this.splitAddressBarCollapsedByImmersion,
-      bottomRowPainted: rowsOnScreen && splitFrameActive,
-      bottomBlockHeightVp: this.resolveBottomChromeBlockVp()
-    }).bottomVp;
+    this.refreshWebViewportPresentation();
   }
 
   /** Painted height of the bottom block above its safe inset: the dock block, else the nav row. */
@@ -8887,30 +8930,8 @@ struct BrowserShellPage {
     return this.shouldUseSplitToolbarChrome() && !this.showHomePage;
   }
 
-  /**
-   * Put the page back between the two split rows after an event that changed which rows are on
-   * screen or how tall they paint (keyboard, appearance, home to web, quick search row). The
-   * scroll and immersion paths animate the same target themselves, so this is a no-op there.
-   */
-  private reconcileSplitToolbarViewportReserve(source: string): void {
-    if (!this.shouldUseSplitToolbarChrome() || this.showHomePage) {
-      return;
-    }
-    const targetTopInsetPx = this.resolveTargetWebViewportVisualTopInsetPx();
-    if (this.webViewportVisualTopInsetInitialized &&
-      Math.max(0, Math.ceil(this.webViewportVisualTopInset)) === targetTopInsetPx) {
-      this.refreshWebViewportPresentation(targetTopInsetPx);
-      return;
-    }
-    hilog.info(LOG_DOMAIN, LOG_TAG, 'split_toolbar_reserve_realign source=%{public}s inset=%{public}d',
-      source, targetTopInsetPx);
-    this.webViewportVisualTopInset = targetTopInsetPx;
-    this.webViewportVisualTopInsetInitialized = true;
-    this.refreshWebViewportPresentation(targetTopInsetPx);
-  }
-
   private isLargeScreenShellFamilyActive(): boolean {
-    return (this.browserShellPresentationOperations?.snapshot()?.shellFamily ?? 'phone') === 'large_screen';
+    return this.browserShellPresentationOperations?.shellFamily() === 'large_screen';
   }
 
   private isElementInspectionDocked(): boolean {
@@ -8978,43 +8999,46 @@ struct BrowserShellPage {
   }
 
   private getWebViewportTopInsetPx(): number {
-    return this.getWebViewportVisualTopInsetPx();
+    return this.webViewportPresentation.contentTopPx;
   }
 
   private getWebViewportLayoutTopInsetPx(): number {
-    return this.getWebTopChromeStableInsetPx();
-  }
-
-  private getWebViewportVisualTopInsetPx(): number {
-    if (!this.webViewportVisualTopInsetInitialized) {
-      return this.resolveTargetWebViewportVisualTopInsetPx();
-    }
-    return Math.max(0, Math.ceil(this.webViewportVisualTopInset));
+    // Preview and history sizing use the stable revealed frame, independent of scroll animation.
+    return this.resolveWebViewportPresentationState(true).contentTopPx;
   }
 
   private resolveWebViewportPresentationState(
-    visualTopInsetPx: number = this.getWebViewportVisualTopInsetPx()
+    statusBarVisible: boolean = this.webStatusBarVisible
   ): BrowserWebViewportPresentationState {
-    return BrowserWebViewportCoordinator.resolvePresentation({
+    const webApp = this.isWebAppSurfaceActive();
+    const document = this.buildCurrentDocumentViewerChromeContext().policy;
+    const split = !webApp && !this.showHomePage && this.shouldUseSplitToolbarChrome(document.active);
+    return BrowserWebViewportCoordinator.resolveFrame({
       hostHeightPx: this.rootBottomPanelLayoutState.webHostHeight,
-      visualTopInsetPx: visualTopInsetPx,
-      visualBottomInsetPx: this.resolveWebViewportVisualBottomInsetVp(),
-      fullViewport: this.buildCurrentDocumentViewerChromeContext().policy.fullViewport,
-      // The large-screen shell paints its chrome above the web stage, so its web viewport fills
-      // the parent with no top inset. The installed Web App is not that shell, so it keeps the
-      // inset path and lands below the system safe area.
-      largeScreenShellActive: this.isLargeScreenShellSurfaceActive(),
-      nativeVideoTakeoverActive: this.isAssistantVideoTakeoverActive()
+      fullViewport: document.fullViewport,
+      largeScreenShellActive: this.isLargeScreenShellFamilyActive(),
+      nativeVideoTakeoverActive: this.isAssistantVideoTakeoverActive(),
+      webAppTopInsetVp: webApp ? this.resolveWebAppTopSafeAreaReservePx(statusBarVisible) : undefined,
+      splitFrameActive: split,
+      dockActive: this.usesDockToolbarChrome(),
+      barsCollapsed: split && this.shouldCollapseSplitToolbarBars(split),
+      addressBarCollapsed: split && this.splitAddressBarImmersionScrollCoordinator.isCollapsed(),
+      statusBarVisible: statusBarVisible,
+      statusBarStripVp: !webApp && statusBarVisible ? this.resolveStatusBarStripInsetPx() : 0,
+      stackedChromeHeightVp: this.quickSearchSwitchingPresentation.occupiedHeightPx,
+      contentGapVp: WEB_TOP_CHROME_CONTENT_GAP_VP,
+      addressRowSafeInsetVp: this.homeTopSafeInsetVp,
+      bottomRowSafeInsetVp: this.homeBottomSafeInsetVp,
+      bottomBlockHeightVp: this.resolveBottomChromeBlockVp(),
+      systemBottomInsetVp: this.resolveWebViewportSystemBottomInsetVp()
     });
   }
 
-  private refreshWebViewportPresentation(
-    visualTopInsetPx: number = this.getWebViewportVisualTopInsetPx()
-  ): void {
+  private refreshWebViewportPresentation(): void {
     const previousPresentation = this.webViewportPresentation;
     this.webViewportPresentation = BrowserWebViewportCoordinator.resolvePresentationUpdate({
-      current: this.webViewportPresentation,
-      next: this.resolveWebViewportPresentationState(visualTopInsetPx)
+      current: previousPresentation,
+      next: this.resolveWebViewportPresentationState()
     });
     if (this.webViewportPresentation !== previousPresentation) {
       this.browserWebScrollInteractionCoordinator.handleViewportChanged(
@@ -9022,7 +9046,7 @@ struct BrowserShellPage {
       );
       AiraScrollOscProbe.markViewport(
         this.webStatusBarVisible,
-        visualTopInsetPx,
+        this.webViewportPresentation.contentTopPx,
         this.webViewportPresentation.contentHeightPx,
         this.webViewportPresentation.contentTopPx,
         this.webViewportPresentation.hostHeightPx
@@ -9033,39 +9057,6 @@ struct BrowserShellPage {
   private setWebBottomAddressFocused(focused: boolean): void {
     this.webBottomAddressFocused = focused;
     this.syncRootAddressKeyboardOverlayInset();
-    this.refreshWebViewportPresentation();
-  }
-
-  private alignWebViewportVisualTopInsetAfterSafeAreaSync(safeInsetsChanged: boolean, forceAlign: boolean = false): void {
-    const alignment = BrowserWebViewportCoordinator.resolveTopInsetAlignment({
-      safeInsetsChanged: safeInsetsChanged,
-      forceAlign: forceAlign,
-      webStatusBarVisible: this.webStatusBarVisible,
-      webPageVisible: this.isWebPageVisible(),
-      tabsSheetVisible: this.showTabsSheet,
-      currentTopInsetPx: this.getWebViewportVisualTopInsetPx(),
-      targetTopInsetPx: this.resolveTargetWebViewportVisualTopInsetPx()
-    });
-    if (!alignment.shouldAlign) {
-      this.refreshWebViewportPresentation();
-      return;
-    }
-    this.webViewportVisualTopInset = alignment.topInsetPx;
-    this.webViewportVisualTopInsetInitialized = true;
-    this.refreshWebViewportPresentation(alignment.topInsetPx);
-  }
-
-  private resolveTargetWebViewportVisualTopInsetPx(): number {
-    if (this.shouldUseSplitToolbarChrome()) {
-      // The split rows are hard edges, so the reserve follows the rows that are on screen right
-      // now. A hidden status bar must not collapse the page into the address row, which is still
-      // painted, and a page behind a row it does not clear is exactly the covered top.
-      return this.resolveChromeRowTopReservePx(this.webStatusBarVisible);
-    }
-    if (!this.webStatusBarVisible) {
-      return 0;
-    }
-    return this.getWebTopChromeStableInsetPx();
   }
 
   private buildCurrentDocumentViewerChromeContext(): DocumentViewerChromeContext {
@@ -9180,24 +9171,6 @@ struct BrowserShellPage {
     );
   }
 
-  private refreshWebTopSafeAreaPageBackdropColor(): void {
-    const nextColor = this.resolveWebTopSafeAreaPageBackdropColor();
-    if (this.webTopSafeAreaPageBackdropColor === nextColor) {
-      return;
-    }
-    this.webTopSafeAreaPageBackdropColor = nextColor;
-  }
-
-  private resolveWebTopSafeAreaPageBackdropColor(): string {
-    return this.browserChromeRuntimeCoordinator.resolveWebTopSafeAreaBackdropColor({
-      state: this.browserChromeRuntimeState,
-      activeTabId: this.activeTabId,
-      webPageVisible: !this.showHomePage,
-      pageDrawnUnderTopSafeArea: this.isWebPageDrawnUnderTopSafeArea(),
-      resolvedThemeMode: this.browserThemeModeCoordinator.resolveEffectiveMode()
-    });
-  }
-
   private resolveHomeWallpaperPresentationState(): HomeWallpaperPresentationState {
     if (!this.shouldUseSystemHomepageWallpaperBackdrop()) {
       return DEFAULT_HOME_WALLPAPER_PRESENTATION_STATE;
@@ -9255,8 +9228,9 @@ struct BrowserShellPage {
   private buildTabsFloatingOverlay() {
     BrowserTabsFloatingOverlay({
       tabs: this.tabs,
+      resolveStackTabs: (tabs: BrowserTabState[]): BrowserTabState[] =>
+        this.tabsOverviewSessionCoordinator.stackOrder.project(tabs),
       previewStates: this.getTabPreviewStates(),
-      openRequestVersion: this.tabsOverviewOpenRequestVersion,
       activeTabId: this.activeTabId,
       activeSection: this.resolveTabsSheetActiveSection(),
       morphCoveredTabId: this.tabsOverviewSessionCoordinator
@@ -9291,6 +9265,8 @@ struct BrowserShellPage {
         this.tabsSharedSnapshotState
       ),
       entrySharedSnapshotState: this.tabsSharedSnapshotState,
+      // The resident overlay's open watcher needs the new section and entry mode.
+      openRequestVersion: this.tabsOverviewOpenRequestVersion,
       entrySharedSnapshotBackgroundColor: this.getWebViewportTopSafeAreaBackgroundColor(),
       onDismiss: () => {
         this.dispatchTabsOverviewSession({ type: 'dismiss_to_home' });
@@ -9369,7 +9345,6 @@ struct BrowserShellPage {
       wallpaperState: this.resolveHomeWallpaperPresentationState(),
       darkModeActive: this.resolveHomeWallpaperDarkModeActive(),
       themeBackgroundColor: this.resolveHomeRootBackgroundColor(),
-      privateModeVisible: this.tabScopedEventContextCoordinator.isCurrentBoundaryPrivate(),
       frameWidth: this.rootViewportWidth,
       frameHeight: this.rootViewportHeight,
       contentScale: this.buildTabsHomeBackdropEffectState().contentScale,
@@ -9385,20 +9360,24 @@ struct BrowserShellPage {
     .zIndex(TABS_OVERVIEW_OVERLAY_Z_INDEX - 2)
   }
 
-  private shouldUseSplitToolbarChrome(): boolean {
+  private shouldUseSplitToolbarChrome(documentViewerActive?: boolean): boolean {
+    // The floating toolbar never needs document classification to answer this question.
+    if (this.toolbarChromeStyle === 'floating' || this.isWebAppSurfaceActive()) {
+      return false;
+    }
     return isSplitToolbarChromeActive({
       style: this.toolbarChromeStyle,
       largeScreenShellActive: this.isLargeScreenShellFamilyActive(),
       immersiveChromeHidden: this.shouldHideRootBottomChromeForImmersion(),
-      documentViewerActive: this.buildCurrentDocumentViewerChromeContext().policy.active,
+      documentViewerActive: documentViewerActive ?? this.buildCurrentDocumentViewerChromeContext().policy.active,
       readerVisible: this.readerModeSessionSnapshot.state.visible,
       novelReaderVisible: this.novelReaderSnapshot.visible
     });
   }
 
-  private shouldCollapseSplitToolbarBars(): boolean {
+  private shouldCollapseSplitToolbarBars(split: boolean): boolean {
     return shouldCollapseSplitToolbarForScroll({
-      splitChromeActive: this.shouldUseSplitToolbarChrome(),
+      splitChromeActive: split,
       homeScene: this.showHomePage,
       addressFocused: this.webBottomAddressFocused,
       keyboardInsetVp: this.rootKeyboardInsetVp,
@@ -9408,15 +9387,18 @@ struct BrowserShellPage {
 
   private splitAddressBarImmersionScrollCoordinator: SplitAddressBarImmersionScrollCoordinator =
     new SplitAddressBarImmersionScrollCoordinator();
-  @State private splitAddressBarCollapsedByImmersion: boolean = false;
 
   private canCollapseSplitAddressBarForTopImmersion(): boolean {
+    // Always-on immersion is ineligible whenever the split chrome is active.
+    if (!this.webScrollGlobalImmersionEnabled || this.toolbarChromeStyle !== 'split') {
+      return false;
+    }
     return canCollapseSplitAddressBarForTopImmersion({
       splitChromeActive: this.shouldUseSplitToolbarChrome(),
       homeScene: this.showHomePage,
       addressFocused: this.webBottomAddressFocused,
       keyboardInsetVp: this.rootKeyboardInsetVp,
-      topImmersionEnabled: this.webScrollGlobalImmersionEnabled || this.isAlwaysTopImmersionEnabled()
+      topImmersionEnabled: this.webScrollGlobalImmersionEnabled
     });
   }
 
@@ -9438,27 +9420,19 @@ struct BrowserShellPage {
       eligible: this.canCollapseSplitAddressBarForTopImmersion(),
       track: track
     });
-    if (!decision.changed || this.splitAddressBarCollapsedByImmersion === decision.collapsed) {
+    if (!decision.changed) {
       return;
     }
-    this.splitAddressBarCollapsedByImmersion = decision.collapsed;
-    this.syncSplitToolbarScrollViewport(true);
-  }
-
-  private syncSplitToolbarScrollViewport(presentationChanged: boolean): void {
-    if (!presentationChanged || !this.shouldUseSplitToolbarChrome() || this.showHomePage) {
+    if (!track) {
+      this.refreshWebViewportPresentation();
       return;
     }
-    const applyGeometry = (): void => {
-      const targetTopInsetPx = this.resolveTargetWebViewportVisualTopInsetPx();
-      this.webViewportVisualTopInset = targetTopInsetPx;
-      this.webViewportVisualTopInsetInitialized = true;
-      this.refreshWebViewportPresentation(targetTopInsetPx);
-    };
     this.getUIContext().animateTo({
       duration: SPLIT_TOOLBAR_SCROLL_COLLAPSE_DURATION_MS,
       curve: Curve.EaseOut
-    }, applyGeometry);
+    }, () => {
+      this.refreshWebViewportPresentation();
+    });
   }
 
   private resolveSplitToolbarCanGoBack(): boolean {
@@ -9517,8 +9491,8 @@ struct BrowserShellPage {
       viewportWidth: this.rootViewportWidth,
       widthBreakpoint: this.rootBottomPanelLayoutState.responsiveState.widthBreakpoint,
       keyboardInsetVp: this.rootAddressKeyboardOverlayInsetVp,
-      barsCollapsed: sessionMode === 'chrome' && this.shouldCollapseSplitToolbarBars(),
-      addressBarCollapsed: sessionMode === 'chrome' && this.splitAddressBarCollapsedByImmersion,
+      barsCollapsed: sessionMode === 'chrome' && this.webViewportPresentation.barsCollapsed,
+      addressBarCollapsed: sessionMode === 'chrome' && this.webViewportPresentation.addressBarCollapsed,
       tabSwipeEnabled: sessionMode === 'chrome' && this.isAddressBarTabSwipeSceneEnabled() &&
         !this.addressBarTabSwipeState.loadingPlaceholder,
       tabSwipeActive: this.addressBarTabSwipeState.stage !== 'idle' &&
@@ -9530,6 +9504,7 @@ struct BrowserShellPage {
       searchDismissVersion: this.splitToolbarSearchDismissVersion,
       searchBlurVersion: this.splitToolbarSearchBlurVersion,
       pageBackgroundColor: this.themedHomeSurfaceBackground,
+      webPalette: this.webToolbarPalette,
       barBackgroundColor: this.readSplitToolbarBarBackgroundColor(),
       dockBarBackgroundColor: this.readDockToolbarBarBackgroundColor(),
       pressedBackgroundColor: this.themedHomePressedBackground,
@@ -10183,11 +10158,11 @@ struct BrowserShellPage {
   private buildHomeLiveContent() {
     CustomHomepageSurface({
       renderer: this.browserTabHomeCoordinator.buildHomeSurfaceProfile().renderer,
+      addressRowHeightVp: this.resolveHomeAddressRowHeightVp(),
       runtimeState: this.customHomepageRuntimeState,
       wallpaperState: this.resolveHomeWallpaperPresentationState(),
       darkModeActive: this.resolveHomeWallpaperDarkModeActive(),
       themeBackgroundColor: this.resolveHomeRootBackgroundColor(),
-      privateModeVisible: this.tabScopedEventContextCoordinator.isCurrentBoundaryPrivate(),
       contentPresentation: this.buildHomeSurfaceContentPresentationState(),
       errorBottomInsetVp: this.browserTabHomeCoordinator.resolveCustomHomepageErrorBottomInset(
         this.buildHomeResponsiveLayoutState(),
@@ -10212,7 +10187,6 @@ struct BrowserShellPage {
       wallpaperState: this.resolveHomeWallpaperPresentationState(),
       darkModeActive: this.resolveHomeWallpaperDarkModeActive(),
       themeBackgroundColor: this.resolveHomeRootBackgroundColor(),
-      privateModeVisible: this.tabScopedEventContextCoordinator.isCurrentBoundaryPrivate(),
       backdropEffectState: DEFAULT_BROWSER_BACKDROP_EFFECT_STATE,
       searchFocused: !this.isCenteredHomeInlineSearchActive() &&
         this.browserRootBottomPanelSessionCoordinator.shouldMountHomeSearchDismissLayer({
@@ -10606,40 +10580,61 @@ struct BrowserShellPage {
     this.customHomepageRuntimeCoordinator.publishTabCount();
   }
 
-  private syncWindowSafeInsetsForShell(forceWebTopInsetAlign: boolean = false): void {
+  private cancelWindowInsetRequests(): void {
+    this.windowInsetRequestGeneration += 1;
+    this.browserWindowAvoidAreaCoordinator.cancelSafeInsetSettleSync();
+    this.browserWindowAvoidAreaCoordinator.cancelFullscreenInsetRestore();
+  }
+
+  private handleWindowSafeInsetsChange(): void {
+    if (this.browserPageForeground) {
+      // The window publishes this revision after writing all four edges and both top measurements.
+      this.applyWindowSafeInsets(this.browserWindowAvoidAreaCoordinator.readStorage(this.getSharedStageStorage()));
+    }
+  }
+
+  private readWindowSafeInsets(insets: BrowserWindowAvoidAreaInsets): void {
+    this.homeBottomSafeInsetVp = this.resolveEffectiveBottomChromeInsetVp(insets.bottomInsetVp);
+    this.homeTopSafeInsetVp = this.resolveEffectiveTopChromeInsetVp(insets.topInsetVp);
+    this.homeLeftSafeInsetVp = insets.leftInsetVp;
+    this.homeRightSafeInsetVp = insets.rightInsetVp;
+    this.rootKeyboardInsetVp = this.browserWindowAvoidAreaCoordinator.readKeyboardInset(this.getSharedStageStorage());
+  }
+
+  private applyWindowSafeInsets(insets: BrowserWindowAvoidAreaInsets): void {
+    this.readWindowSafeInsets(insets);
+    this.syncRootAddressKeyboardOverlayInset();
+  }
+
+  private syncWindowSafeInsetsForShell(): void {
     if (!this.browserPageForeground) {
       return;
     }
+    const generation = ++this.windowInsetRequestGeneration;
+    const windowId = this.currentWindowId;
+    const current = (): boolean => this.browserPageForeground && this.currentWindowId === windowId &&
+      generation === this.windowInsetRequestGeneration;
     window.getLastWindow(this.getAbilityContext())
       .then((mainWindow: window.Window) => {
-        const syncResult = this.browserWindowAvoidAreaCoordinator.syncStorageWithResult(
-          mainWindow,
-          this.getSharedStageStorage()
-        );
-        const safeInsets = syncResult.nextInsets;
-        this.homeTopSafeInsetVp = this.resolveEffectiveTopChromeInsetVp(safeInsets.topInsetVp);
-        this.homeBottomSafeInsetVp = this.resolveEffectiveBottomChromeInsetVp(safeInsets.bottomInsetVp);
-        this.homeLeftSafeInsetVp = safeInsets.leftInsetVp;
-        this.homeRightSafeInsetVp = safeInsets.rightInsetVp;
-        this.rootKeyboardInsetVp = this.browserWindowAvoidAreaCoordinator.readKeyboardInset(this.getSharedStageStorage());
-        this.syncRootAddressKeyboardOverlayInset();
-        this.alignWebViewportVisualTopInsetAfterSafeAreaSync(syncResult.changed, forceWebTopInsetAlign);
+        if (current()) {
+          this.applyWindowSafeInsets(this.browserWindowAvoidAreaCoordinator.syncStorage(
+            mainWindow, this.getSharedStageStorage()
+          ));
+        }
       })
       .catch((_error: Error) => {
-        const safeInsets = this.browserWindowAvoidAreaCoordinator.readStorage(this.getSharedStageStorage());
-        this.homeTopSafeInsetVp = this.resolveEffectiveTopChromeInsetVp(safeInsets.topInsetVp);
-        this.homeBottomSafeInsetVp = this.resolveEffectiveBottomChromeInsetVp(safeInsets.bottomInsetVp);
-        this.homeLeftSafeInsetVp = safeInsets.leftInsetVp;
-        this.homeRightSafeInsetVp = safeInsets.rightInsetVp;
-        this.rootKeyboardInsetVp = this.browserWindowAvoidAreaCoordinator.readKeyboardInset(this.getSharedStageStorage());
-        this.syncRootAddressKeyboardOverlayInset();
-        this.refreshWebViewportPresentation();
+        if (current()) {
+          this.handleWindowSafeInsetsChange();
+        }
       });
   }
 
   private syncRootAddressKeyboardOverlayInset(): void {
     this.browserWebBottomSafeAreaCoordinator.reconcile();
-    this.reconcileSplitToolbarViewportReserve('root-keyboard-inset');
+    if (this.webBottomAddressFocused || this.rootKeyboardInsetVp > 0) {
+      this.splitAddressBarImmersionScrollCoordinator.reset();
+    }
+    this.refreshWebViewportPresentation();
     if (!this.resolveRootBottomPanelAddressFocused()) {
       this.rootAddressKeyboardOverlayInsetVp = 0;
       return;
@@ -10666,6 +10661,9 @@ struct BrowserShellPage {
       this.browserAddressBarTabSwipeCoordinator.cancel();
     }
     this.browserWebBottomSafeAreaCoordinator.requestCheck(this.activeTabId);
+    if (!this.showTabsSheet) {
+      this.browserPageChromeThemeSamplingCoordinator.resumeTab(this.activeTabId);
+    }
   }
 
   private applyRootAddressKeyboardOverlayInset(insetVp: number): void {
@@ -10674,12 +10672,14 @@ struct BrowserShellPage {
       hilog.info(LOG_DOMAIN, LOG_TAG, 'root_address_keyboard_inset_sync inset=%{public}d focused=%{public}s',
         nextInsetVp, String(this.resolveRootBottomPanelAddressFocused()));
     }
+    const changed = nextInsetVp !== this.rootKeyboardInsetVp;
     this.rootKeyboardInsetVp = nextInsetVp;
     if (nextInsetVp <= 0) {
       this.rootAddressKeyboardOverlayInsetVp = 0;
-      return;
     }
-    this.syncRootAddressKeyboardOverlayInset();
+    if (changed) {
+      this.syncRootAddressKeyboardOverlayInset();
+    }
   }
 
   private handleRootAddressKeyboardHidden(): void {
@@ -10849,12 +10849,15 @@ struct BrowserShellPage {
   }
 
   private resolveHomeContentTopSafeInsetVp(): number {
-    // The dock frame paints no top row, so home content keeps only the system strip.
+    return Math.max(this.homeTopSafeInsetVp, this.resolveHomeAddressRowHeightVp());
+  }
+
+  private resolveHomeAddressRowHeightVp(): number {
     if (!this.shouldReserveSplitToolbarHomeInsets() || this.shouldSuppressSplitHomeAddressBar() ||
       this.usesDockToolbarChrome()) {
-      return this.homeTopSafeInsetVp;
+      return 0;
     }
-    return this.homeTopSafeInsetVp + SPLIT_TOOLBAR_ADDRESS_BLOCK_VP;
+    return resolveSplitToolbarTopRowHeightVp(this.homeTopSafeInsetVp);
   }
 
   /** Minimal shows the top search row. The centered homepage keeps its own field and hides this one. */
@@ -10903,17 +10906,11 @@ struct BrowserShellPage {
     this.browserWebToolbarClearanceCoordinator.apply(this.activeTabId, force);
   }
 
-  private resolveWebViewportVisualBottomInsetVp(): number {
-    const systemInsetVp = this.webScrollExperimentSettings.webBottomSafeAreaEnabled &&
+  private resolveWebViewportSystemBottomInsetVp(): number {
+    return this.webScrollExperimentSettings.webBottomSafeAreaEnabled &&
       this.isWebBottomSafeAreaChromeActive() &&
       this.rootKeyboardInsetVp <= 0 && !this.webBottomAddressFocused &&
       !this.shouldHideRootBottomChromeForImmersion() ? this.webBottomSafeAreaInsetVp : 0;
-    if (!this.isSplitToolbarChromeActiveHere()) {
-      return systemInsetVp;
-    }
-    // The split frame reserves the bottom row from the row itself, so it holds no matter what the
-    // keyboard or the address input does: an on-screen row must never sit over the page.
-    return Math.max(systemInsetVp, this.resolveChromeRowBottomReservePx());
   }
 
   private applyTabsOverviewThemeState(state: BrowserTabsOverviewThemeState): void {
@@ -10929,7 +10926,8 @@ struct BrowserShellPage {
   }
 
   private isWebVideoTakeoverExperimentEnabled(): boolean {
-    return this.webScrollExperimentSettings.webVideoTakeoverEnabled;
+    return AIRA_VIDEO_TAKEOVER_ENABLED && this.isFullAppServiceMode() &&
+      this.webScrollExperimentSettings.webVideoTakeoverEnabled;
   }
 
   private parseAreaDimension(value: Length): number {
@@ -11244,8 +11242,7 @@ struct BrowserShellPage {
       this.getUIContext(),
       BROWSER_KEYBOARD_AVOID_OWNER_ROOT_BOTTOM_ADDRESS_INPUT
     );
-    this.rootKeyboardInsetVp = 0;
-    this.rootAddressKeyboardOverlayInsetVp = 0;
+    this.applyRootAddressKeyboardOverlayInset(0);
   }
 
   private releaseAllBrowserKeyboardAvoidModes(): void {
@@ -11282,12 +11279,12 @@ struct BrowserShellPage {
     // doing it there spun a render -> write -> render loop (the tabs overview froze
     // the app whenever it stayed mounted).
     const capturedAt = Date.now();
-    this.tabsOverviewSnapshotPipelineCoordinator.publishPreviewStatesToThumbnailStore(
+    this.tabsOverviewPreviewStates = this.tabsOverviewSnapshotPipelineCoordinator.publishGalleryPreviewStates(
       this.tabsOverviewSnapshotPipelineState,
       this.browserTabPreviewCoordinator.listPreviewStates(this.tabs),
+      this.tabs,
       capturedAt
     );
-    this.refreshTabPreviewStates(capturedAt);
     this.tabPreviewRenderVersion += 1;
     // The card screenshots are the swipe fallback, so a refreshed cache can improve an active gesture.
     this.refreshSwipePreviewFromCache();
@@ -11767,7 +11764,11 @@ struct BrowserShellPage {
     this.novelReaderApplication.bindSession(
       this.novelReaderSession,
       (snapshot: NovelReaderSnapshot): void => {
+        const visibilityChanged = this.novelReaderSnapshot.visible !== snapshot.visible;
         this.novelReaderSnapshot = snapshot;
+        if (visibilityChanged) {
+          this.refreshWebViewportPresentation();
+        }
         this.syncSearchInvocationPresentationHost();
       }
     );
@@ -11787,8 +11788,12 @@ struct BrowserShellPage {
       });
       return;
     }
+    const visibilityChanged = this.readerModeSessionSnapshot.state.visible !== snapshot.state.visible;
     this.readerModeSessionSnapshot = snapshot;
     this.readerSpeechVoiceDialogPresentation = snapshot.speech.voiceDialog;
+    if (visibilityChanged) {
+      this.refreshWebViewportPresentation();
+    }
     this.syncSearchInvocationPresentationHost();
   }
 
@@ -11847,6 +11852,7 @@ struct BrowserShellPage {
   private buildWebContextMenuSessionFacts(tabId: string): WebContextMenuSessionFacts {
     const tab = this.tabManager.getTab(this.tabs, tabId);
     return {
+      context: this.getAbilityContext(),
       activeTabId: this.activeTabId,
       showPageErrorSurface: this.showPageErrorSurface,
       tabTitle: tab?.title ?? '',
@@ -11864,7 +11870,7 @@ struct BrowserShellPage {
         hostedWebLayerHeightVp: this.hostedWebLayerHeight,
         reusableGeometry: this.resolveReusableWebLayerGeometry(),
         webViewportTopInsetVp: this.getWebViewportTopInsetPx(),
-        webViewportBottomInsetVp: Math.max(this.resolveWebViewportVisualBottomInsetVp(),
+        webViewportBottomInsetVp: Math.max(this.webViewportPresentation.reservedBottomInsetPx,
           this.isSplitToolbarChromeActiveHere() ? 0 : this.getWebErrorSurfaceBottomInsetVp())
       }
     };
@@ -12146,44 +12152,20 @@ struct BrowserShellPage {
    * confirm or cancel it afterwards.
    */
   private async changeDownloadLocationFromPrompt(): Promise<boolean> {
-    const directoryService = new DownloadLocationDirectoryService();
-    if (!directoryService.isFolderSelectionSupported()) {
-      this.showNativeToast($r('app.string.settings_web_download_folder_unsupported'));
-      return false;
-    }
+    const prompt = this.pendingDownloadPrompt;
     const boundary = this.getCurrentDownloadBoundary();
-    try {
-      const result = await directoryService.selectDirectory(this.getAbilityContext());
-      if (result.status === 'unusable_folder') {
-        this.showNativeToast($r('app.string.settings_web_download_folder_unavailable'));
-        return false;
-      }
-      if (result.status !== 'selected' || result.selection === undefined) {
-        return false;
-      }
-      const selection = result.selection;
-      const currentSettings = sharedDownloadPolicyService.readSettings(boundary);
-      const nextSettings = new DownloadSettingsViewModel().buildSettingsPatch(currentSettings, {
-        defaultLocation: 'custom',
-        customLocationUri: selection.uri,
-        customLocationLabel: selection.label
-      });
-      await sharedDownloadPolicyService.updateSettings(boundary, nextSettings);
-      if (currentSettings.customLocationUri.length > 0 &&
-        currentSettings.customLocationUri !== selection.uri) {
-        void directoryService.releaseDirectory(currentSettings.customLocationUri);
-      }
-      return true;
-    } catch (error) {
-      hilog.error(
-        LOG_DOMAIN,
-        LOG_TAG,
-        'change download location from prompt failed: %{public}s',
-        JSON.stringify(error)
-      );
-      this.showNativeToast($r('app.string.settings_web_download_folder_failed'));
+    if (prompt?.canChangeLocation !== true || boundary.privacyMode === 'private' ||
+      boundary.dataScope === 'session_ephemeral') {
       return false;
     }
+    const isCurrent = (): boolean => this.pendingDownloadPrompt?.guid === prompt.guid &&
+      this.pendingDownloadPrompt?.canChangeLocation === true;
+    const result = await new DownloadFolderSettingsService(sharedDownloadPolicyService).change(
+      boundary, 'choose', () => this.getAbilityContext(), isCurrent);
+    if (isCurrent() && result.message !== undefined) {
+      this.showNativeToast(result.message);
+    }
+    return result.saved && isCurrent();
   }
 
   private submitRootBottomAddressInput(rawInput: string): void {
@@ -12274,8 +12256,9 @@ struct BrowserShellPage {
       return htmlFileResponse;
     }
     const response = this.browserSiteControlsRuntimeCoordinator.handleInterceptRequest(tabId, event.request);
-    if (response === null) {
-      const pageUrlForObserve = this.tabScopedEventContextCoordinator.resolvePageUrl(tabId);
+    if (response === null && AIRA_MEDIA_DISCOVERY_ENABLED && tabId === this.activeTabId &&
+      this.isBrowserShellVisible && this.browserPageForeground && this.isResourcePanelVisible()) {
+      const pageUrlForObserve = this.resolveMediaUrlForTab(tabId);
       const pageTitleForObserve = this.tabManager.getTab(this.tabs, tabId)?.title ?? '';
       const privacyModeForObserve = this.tabScopedEventContextCoordinator.resolvePrivacyMode(tabId);
       this.browserMediaDiscoveryCoordinator.handleInterceptRequest({
@@ -12321,13 +12304,23 @@ struct BrowserShellPage {
     return '';
   }
 
+  private isResourcePanelVisible(): boolean {
+    return this.browserTransientSurfaceSnapshot.activeCustomBottomSurfaceId === 'resource_candidates' &&
+      this.browserTransientSurfaceSnapshot.activeCustomBottomSurfaceVisible;
+  }
+
+  private resolveMediaUrlForTab(tabId: string): string {
+    const context = this.tabScopedEventContextCoordinator.resolveContext(tabId);
+    return resolveMediaPageUrl(context.pageUrl, context.tab?.pendingUrl ?? '');
+  }
+
   private buildMediaDiscoveryRuntimeContext(): BrowserMediaDiscoveryRuntimeContext {
-    return this.browserMediaDiscoveryRuntimeContextFactory.build({
+    return {
       fullAppServiceMode: this.isFullAppServiceMode(),
-      cachedExperimentSettings: this.webScrollExperimentSettings,
-      mediaResourcesPanelOpen: this.browserTransientSurfaceCoordinator.isMounted('resource_candidates'),
-      webPageVisible: this.isWebPageVisible()
-    });
+      privateMode: this.tabScopedEventContextCoordinator.isTabPrivate(this.activeTabId),
+      mediaResourcesPanelOpen: this.isResourcePanelVisible(),
+      webPageVisible: this.isBrowserShellVisible && this.browserPageForeground && !this.showTabsSheet && this.isWebPageVisible()
+    };
   }
 
   private shouldStrengthenAdBlockingForSmoothScroll(): boolean {
@@ -12384,48 +12377,6 @@ struct BrowserShellPage {
     });
   }
 
-  private featureGateStorePriceRequest: number = 0;
-
-  /**
-   * The renewal sheet opens with the last known price, then replaces it with
-   * the price Huawei is charging now. The activity price therefore appears and
-   * disappears with the store, without another release.
-   */
-  private refreshFeatureGateStorePrice(): void {
-    if (!AIRA_DISTRIBUTION_CAPABILITY_OWNER.isAvailable('huawei_iap')) {
-      return;
-    }
-    const request = this.featureGateStorePriceRequest + 1;
-    this.featureGateStorePriceRequest = request;
-    this.featureGatePurchaseCoordinator.queryProProducts(this.getAbilityContext())
-      .then((products: HuaweiIapProductView[]) => {
-        if (request !== this.featureGateStorePriceRequest) {
-          return;
-        }
-        const priceText = this.findLifetimeStorePriceText(products);
-        if (priceText.length === 0) {
-          return;
-        }
-        rememberAiraProLifetimeStorePrice(priceText);
-        this.featureGateCoordinator.applyLifetimeStorePrice(priceText);
-      })
-      .catch((_error: Error) => {
-      });
-  }
-
-  private findLifetimeStorePriceText(products: HuaweiIapProductView[]): string {
-    for (let index = 0; index < products.length; index++) {
-      if (products[index].period === 'one_time') {
-        return products[index].priceText;
-      }
-    }
-    return '';
-  }
-
-  /**
-   * Buys the plan the renewal gate currently has selected. The gate only offers
-   * this action when it built a renewal payload, so the selected id is real.
-   */
   private nationalDayOfferCoordinator: NationalDayOfferCoordinator = new NationalDayOfferCoordinator(
     sharedMembershipFeature,
     sharedNationalDayOfferStore,
@@ -12469,20 +12420,7 @@ struct BrowserShellPage {
       this.nationalDayOfferDialogController.close();
     } catch (_error) {
     }
-    const boundary = this.tabScopedEventContextCoordinator.resolveCurrentBoundary();
-    void this.featureGatePurchaseCoordinator.startPurchaseFlow(
-      getContext(this) as common.UIAbilityContext,
-      'one_time',
-      this.resolvePurchaseAccountUid(),
-      this.featureGatePurchaseHost,
-      {
-        profileId: boundary.profileId,
-        privacyMode: boundary.privacyMode,
-        dataScope: boundary.dataScope
-      }
-    ).catch((error: Error): void => {
-      hilog.warn(LOG_DOMAIN, LOG_TAG, 'National Day lifetime purchase failed: %{public}s', JSON.stringify(error));
-    });
+    this.browserShellRouteCoordinator.openAiraProPage();
   }
 
   private startFeatureGatePurchase(): void {
@@ -12599,6 +12537,12 @@ struct BrowserShellPage {
   }
 
   private applySiteCustomizationRuntimeRefreshPlan(plan: SiteCustomizationRuntimeRefreshPlan): void {
+    if (plan.shouldRefreshWebAppearance) {
+      this.browserHostedRuntimeSurfacePort.updateCurrentActiveConfigFromHost();
+      if (!plan.shouldReloadActivePage) {
+        this.browserPageChromeThemeSamplingCoordinator.refreshDocument(this.activeTabId);
+      }
+    }
     if (plan.shouldRefreshCurrentSitePermissions) {
       this.browserSiteControlsRuntimeCoordinator.refreshCurrentSitePermissions();
     }
@@ -12641,15 +12585,17 @@ struct BrowserShellPage {
   private applyBrowserFullscreenSessionEffect(effect: BrowserFullscreenSessionEffect): void {
     switch (effect.type) {
       case 'capture_restore_insets':
-      this.browserWindowAvoidAreaCoordinator.captureFullscreenRestoreInsets(this.getSharedStageStorage());
+        this.browserWindowAvoidAreaCoordinator.captureFullscreenRestoreInsets(this.getSharedStageStorage());
         return;
       case 'fullscreen_chrome_entered':
+        this.cancelWindowInsetRequests();
         this.setWebBottomAddressFocused(false);
         this.webBottomAddressDraft = '';
         this.rootBottomAddressPanelDetent = 'peek';
         this.browserWebTopImmersionSessionCoordinator.requestFullscreenHidden();
         return;
       case 'fullscreen_chrome_exited':
+        this.windowInsetRequestGeneration += 1;
         this.rootBottomAddressPanelDetent = 'low';
         this.browserWebTopImmersionSessionCoordinator.requestVisible(effect.source);
         if (effect.source === 'video-web-fullscreen-exit') {
@@ -12781,17 +12727,23 @@ struct BrowserShellPage {
     this.browserWebLoadRuntimeCoordinator.applyUserAgentToController(controller, pageUrl);
   }
 
-  private buildWebAppearancePolicy(): WebAppearancePolicy {
+  private buildWebAppearancePolicyForTab(tab: BrowserTabState | undefined, active: boolean = false): WebAppearancePolicy {
     const preferences = sharedPreferencesRepository.getPreferences();
-    return resolveWebAppearancePolicyForTheme({
+    return this.webAppearanceCoordinator.resolve({
       paletteId: preferences.appearance.themePaletteId,
       resolvedThemeMode: this.browserThemeModeCoordinator.resolveEffectiveMode(preferences.themeMode),
       forceDarkWebContentEnabled: preferences.appearance.forceDarkWebContentEnabled
-    });
+    }, tab, active);
   }
 
-  private buildWebAppearancePolicyForTab(_tab: BrowserTabState | undefined): WebAppearancePolicy {
-    return this.buildWebAppearancePolicy();
+  private syncSiteAppearanceForNavigation(tabId: string): void {
+    if (tabId !== this.activeTabId || !this.webAppearanceCoordinator.tracksSiteAppearance()) {
+      return;
+    }
+    const tab = this.tabManager.getActiveTab(this.tabs, tabId);
+    if (tab !== undefined && this.webAppearanceCoordinator.needsNavigationRefresh(tab)) {
+      this.browserHostedRuntimeSurfacePort.updateActiveConfigFromHost(tab);
+    }
   }
 
   private getSharedStageStorage(): LocalStorage | undefined {
@@ -12811,7 +12763,7 @@ struct BrowserShellPage {
     this.browserWindowAvoidAreaCoordinator.scheduleSafeInsetSettleSync(source, {
       resolveInput: () => {
         return {
-          webPageVisible: this.isWebPageVisible(),
+          webPageVisible: this.browserPageForeground && this.isWebPageVisible(),
           tabsSheetVisible: this.showTabsSheet,
           fullScreenModeEnabled: this.browserFullscreenSessionPresentation.fullScreenModeEnabled,
           webStatusBarVisible: this.webStatusBarVisible
@@ -12823,7 +12775,7 @@ struct BrowserShellPage {
         );
       },
       runSync: (_source: string): void => {
-        this.syncWindowSafeInsetsForShell(true);
+        this.syncWindowSafeInsetsForShell();
       },
       logSync: (_syncSource: string): void => {
       }
@@ -12904,6 +12856,7 @@ struct BrowserShellPage {
         this.browserWebToolbarClearanceCoordinator.apply(tabId, true);
       },
       onPageBegin: (tabId: string, event: OnPageBeginEvent) => {
+        this.popupPermissions.reset(tabId);
         this.webContextMenuCoordinator.handleDocumentBegin(tabId);
         this.browserTabSwitchCoordinator.applyTabAudioPolicy(tabId,
           sharedPreferencesRepository.getPreferences().general.privateModeAutoMuteEnabled === true, true);
@@ -12913,10 +12866,12 @@ struct BrowserShellPage {
         this.browserWebBottomSafeAreaCoordinator.handleDocumentBegin(tabId);
         this.browserWebToolbarClearanceCoordinator.handleDocumentBegin(tabId);
         this.browserWebPageLifecycleApplicationCoordinator.handlePageBegin(tabId, event);
+        this.syncSiteAppearanceForNavigation(tabId);
       },
       onPageEnd: (tabId: string, event: OnPageEndEvent) => {
         this.browserLargeScreenWebZoomCoordinator.handleDocumentEnd(tabId, event.url);
         this.browserWebPageLifecycleApplicationCoordinator.handlePageEnd(tabId, event);
+        this.syncSiteAppearanceForNavigation(tabId);
         this.browserWebSwipeNavigationCoordinator.sync([tabId]);
         this.browserWebBottomSafeAreaCoordinator.requestCheck(tabId);
         this.browserWebToolbarClearanceCoordinator.apply(tabId, true);
@@ -12948,14 +12903,23 @@ struct BrowserShellPage {
         if (event.type === TouchType.Down || event.type === TouchType.Up || event.type === TouchType.Cancel) {
           this.browserWebBottomSafeAreaCoordinator.handleTouch(tabId, event.type === TouchType.Down);
         }
-        this.browserWebScrollInteractionCoordinator.handleTouchEvent(tabId, event.type);
+        if (this.shouldHandleActiveWebTab(tabId)) {
+          this.browserWebScrollInteractionCoordinator.handleTouchEvent(tabId, event.type);
+        }
       },
       onScaleChange: (tabId: string, event: OnScaleChangeEvent): void => {
         this.browserLargeScreenShellIntentApplication.handleObservedWebPageScale(tabId, event.newScale);
       },
       onNavigationEntryCommitted: (tabId: string, details: LoadCommittedDetails) => {
         if (details.isMainFrame) this.browserWebSwipeNavigationCoordinator.reset(tabId);
-        this.browserWebPageLifecycleApplicationCoordinator.handleNavigationEntryCommitted(tabId, details);
+        if (!this.browserWebPageLifecycleApplicationCoordinator.handleNavigationEntryCommitted(tabId, details)) {
+          return;
+        }
+        if (details.isMainFrame && !details.isSameDocument) {
+          this.syncSiteAppearanceForNavigation(tabId);
+        }
+        this.browserWebBottomSafeAreaCoordinator.requestCheck(tabId);
+        this.browserWebToolbarClearanceCoordinator.apply(tabId, true);
         this.novelReaderApplication.handleNavigationEntryCommitted(this.novelReaderSession, {
           tabId: tabId,
           activeTabId: this.activeTabId,
@@ -13009,9 +12973,10 @@ struct BrowserShellPage {
       onUserScriptInstallRequest: (_tabId: string, url: string) =>
         this.browserUserScriptApplicationCoordinator.handleInstallCandidate(url),
       onHistoryApiUrlChange: (tabId: string, payloadJson: string) => {
-        this.browserWebPageLifecycleApplicationCoordinator.handleHistoryApiUrlChange(tabId, payloadJson);
-        this.browserWebBottomSafeAreaCoordinator.requestCheck(tabId);
-        this.browserWebToolbarClearanceCoordinator.apply(tabId, true);
+        if (this.browserWebPageLifecycleApplicationCoordinator.handleHistoryApiUrlChange(tabId, payloadJson)) {
+          this.browserWebBottomSafeAreaCoordinator.requestCheck(tabId);
+          this.browserWebToolbarClearanceCoordinator.apply(tabId, true);
+        }
       },
       onPageChromeThemeSignal: (tabId: string, payloadJson: string) => {
         this.browserPageChromeThemeSamplingCoordinator.handleThemeSignal(
@@ -13100,6 +13065,7 @@ struct BrowserShellPage {
     syncBrowserThemeAppStorage();
     this.browserTabHomeCoordinator.refreshAppearance();
     if (!wasShowingHomePage && state.showHomePage) {
+      this.popupPermissions.reset();
       this.browserHomePresentationSessionCoordinator.handleHomeBecameVisible();
     }
     const shouldForceErrorSurface = this.browserWebLoadFailureSurfaceCoordinator.shouldShow(this.activeTabId);
@@ -13131,17 +13097,16 @@ struct BrowserShellPage {
     }
     if (wasShowingHomePage && !state.showHomePage) {
       this.scheduleWebSafeInsetSettleSync('web-surface-enter');
-      // The address row is painted from the first web frame, so its reserve lands with the page
-      // instead of after the settle delay that the safe insets still need.
-      this.reconcileSplitToolbarViewportReserve('web-surface-enter');
     }
     if (state.resetScrollMask) {
+      this.splitAddressBarImmersionScrollCoordinator.reset(this.activeTabId);
       this.browserWebScrollInteractionCoordinator.resetForNavigation(this.activeTabId);
       this.restoreWebBottomAddressPanelFromPeek();
       this.browserWebTopImmersionSessionCoordinator.requestVisible('scroll-reset');
     }
     this.browserWebTopImmersionSessionCoordinator.syncPolicy('shell-visual-state');
     this.browserQuickSearchSwitchingCoordinator.syncActivePresentation('shell-visual-state');
+    this.refreshWebViewportPresentation();
     if (!wasShowingPageErrorSurface && this.shouldSuspendHostedWebSurface()) {
       this.browserHostedRuntimeSurfacePort.detachActive();
     }
@@ -13200,9 +13165,8 @@ struct BrowserShellPage {
   }
 
   /**
-   * Leave-capture for a new tab, a background open, a site popup, and a tab
-   * switch. Writes a new image file before returning. The tab-manager button
-   * does not use this; that path snapshots and opens first, then writes the file.
+   * Keep the outgoing surface mounted only until its pixels arrive. Publish the
+   * file-backed gallery card when the preview owner finishes encoding it.
    */
   private async replaceVisibleTabCardImage(
     tabId: string,
@@ -13236,16 +13200,19 @@ struct BrowserShellPage {
         !visibleTabPreviewMustBeReplaced(reason, this.addressBarTabSwipeState.stage !== 'idle')) {
         return false;
       }
-      const persisted = await this.browserTabPreviewCoordinator.persistImmediateSharedSnapshot(
+      const adopted = this.browserTabPreviewCoordinator.adoptExternalTransitionSnapshot(
         tab,
         pixelMap,
-        this.tabsOverviewSnapshotPipelineCoordinator.buildCurrentWebVisibleTabSurfaceTransitionSource()
+        this.tabsOverviewSnapshotPipelineCoordinator.buildCurrentWebVisibleTabSurfaceTransitionSource(),
+        (): void => {
+          void this.tabsOverviewSnapshotPipelineCoordinator.publishOutgoingPreview(normalizedTabId);
+        }
       );
-      if (!persisted) {
+      // Ownership transfers even if the coordinator rejects the transition source.
+      pixelMap = undefined;
+      if (!adopted) {
         return false;
       }
-      pixelMap = undefined;
-      this.notifyTabPreviewChanged();
       this.recordRuntimeEvent('tab_preview_visible_replaced', `reason=${reason}`, normalizedTabId);
       return true;
     } catch (error) {
@@ -13336,7 +13303,7 @@ struct BrowserShellPage {
   }
 
   private isAlwaysTopImmersionEnabled(): boolean {
-    return shouldApplyAlwaysTopImmersion(
+    return this.webScrollAlwaysTopImmersionEnabled && shouldApplyAlwaysTopImmersion(
       this.webScrollAlwaysTopImmersionEnabled,
       this.shouldUseSplitToolbarChrome()
     );
@@ -13345,7 +13312,6 @@ struct BrowserShellPage {
   private refreshActivePageExperimentRuntimes(): void {
     this.browserShellLifecycleCoordinator.refreshExperimentSettings();
     this.appProxyQuickSheetCoordinator.refresh();
-    this.browserHostedRuntimeSurfacePort.updateCurrentActiveConfigFromHost();
     this.customHomepageRuntimeCoordinator.refresh(true);
     if (this.activeTabId.length <= 0) {
       return;
@@ -13421,6 +13387,15 @@ struct BrowserShellPage {
     this.cancelRootBottomPanelAddressFocusBackdropTransition();
     this.rootBottomAddressPanelDetent = detent;
     this.syncBottomPanelStatusBarStyle();
+  }
+
+  private resolveLiveDocumentUrl(tabId: string): string {
+    try {
+      const controller = this.browserRuntimeLifecyclePort.resolveController(tabId);
+      return controller === undefined ? '' : (controller.getUrl() ?? '').trim();
+    } catch (_error) {
+      return '';
+    }
   }
 
   private isWebPageVisible(): boolean {

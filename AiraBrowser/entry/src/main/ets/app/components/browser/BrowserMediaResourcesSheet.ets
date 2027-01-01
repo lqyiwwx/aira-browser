@@ -27,8 +27,6 @@ import { AppEmptyState } from '../common/AppEmptyState';
 import { FloatingSelectionToolbar } from '../common/FloatingSelectionToolbar';
 import { SelectedCheckIndicator } from '../common/SelectedCheckIndicator';
 import { FloatingGlassMaterialSurface } from '../common/FloatingGlassMaterialSurface';
-import { HdsImmersiveMaterialSurface } from '../common/HdsImmersiveMaterialSurface';
-import { isHdsMaterialAvailable } from '../common/HdsImmersiveMaterialTokens';
 import {
   BROWSER_SHEET_IMMERSIVE_BOTTOM_PADDING,
   resolveBrowserSheetHeaderBlurRadius,
@@ -279,13 +277,13 @@ export struct BrowserMediaResourcesSheet {
   @State failedImageCandidateIds: string[] = [];
   private resourceTabSwiperController: SwiperController = new SwiperController();
   onClose: () => void = () => {};
+  onDeepScan: () => void = () => {};
   @State private sheetHeaderBlurRadius: number = 0;
   @State private sheetScrollOffset: number = 0;
-  @State private tabBarWidth: number = 1;
   onAction: (candidateId: string, action: MediaResourceAction) => void = (_candidateId: string, _action: MediaResourceAction) => {};
 
-  onBatchAction: (candidateIds: string[], action: MediaResourceBatchAction) => void =
-    (_candidateIds: string[], _action: MediaResourceBatchAction) => {};
+  onBatchAction: (candidateIds: string[], action: MediaResourceBatchAction, tab: MediaResourceSurfaceTab) => void =
+    (_candidateIds: string[], _action: MediaResourceBatchAction, _tab: MediaResourceSurfaceTab) => {};
 
   aboutToAppear(): void {
     this.pruneFailedImageCandidates();
@@ -392,7 +390,11 @@ export struct BrowserMediaResourcesSheet {
     Column({ space: 14 }) {
       BrowserFeatureSheetHeader({
         title: this.buildTitle(),
-        titleColor: this.storedPrimaryTextColor
+        titleColor: this.storedPrimaryTextColor,
+        trailingVisible: !this.selectionMode,
+        trailing: () => {
+          this.buildDeepScanButton()
+        }
       })
 
       this.buildTabs()
@@ -403,42 +405,59 @@ export struct BrowserMediaResourcesSheet {
   @Builder
   private buildTabs() {
     Column() {
-      this.buildTabBar(true)
+      this.buildTabBar()
     }
     .width('100%')
     .padding({
       left: RESOURCE_TAB_BAR_HORIZONTAL_PADDING,
       right: RESOURCE_TAB_BAR_HORIZONTAL_PADDING
     })
-    .onAreaChange((_oldArea: Area, newArea: Area) => {
-      // The immersive plate needs the bar's concrete width. A zero measurement collapses it.
-      this.tabBarWidth = Math.max(1, Number(newArea.width) - RESOURCE_TAB_BAR_HORIZONTAL_PADDING * 2);
-    })
   }
 
   @Builder
   private buildLargeScreenTabs() {
-    this.buildTabBar(false)
+    Row({ space: 12 }) {
+      Column() {
+        this.buildTabBar()
+      }
+      .layoutWeight(1)
+      if (!this.selectionMode) {
+        this.buildDeepScanButton()
+      }
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Center)
   }
 
   @Builder
-  private buildTabBar(immersive: boolean) {
+  private buildDeepScanButton() {
+    BrowserSheetActionButton({
+      label: this.scanning ? $r('app.string.media_resource_scanning') : $r('app.string.media_resource_deep_scan'),
+      emphasis: 'primary',
+      accentColor: this.storedAccentColor,
+      fillAvailableWidth: false,
+      buttonWidth: this.layoutMode === 'phone' ? 104 : 124,
+      buttonHeight: RESOURCE_TAB_BAR_HEIGHT,
+      fontSize: 14,
+      loading: this.scanning,
+      actionEnabled: !this.scanning,
+      onAction: () => {
+        this.onDeepScan();
+      }
+    })
+  }
+
+  @Builder
+  private buildTabBar() {
     FloatingGlassMaterialSurface({
       surfaceWidth: '100%',
       surfaceHeight: RESOURCE_TAB_BAR_HEIGHT,
       surfaceRadius: RESOURCE_TAB_BAR_HEIGHT / 2,
       tintColor: resolveFloatingGlassMaterialTintForMode(this.storedResolvedThemeMode),
       fallbackColor: this.storedControlBackgroundColor,
-      hostMaterialActive: immersive && this.shouldUseHdsMaterial(),
-      backgroundBlurEnabled: false
+      controlsAboveGlass: true,
+      materialEnabled: true
     }) {
-      if (immersive && this.shouldUseHdsMaterial()) {
-        HdsImmersiveMaterialSurface({
-          plateWidth: this.tabBarWidth,
-          plateHeight: RESOURCE_TAB_BAR_HEIGHT,
-          plateRadius: RESOURCE_TAB_BAR_HEIGHT / 2
-        })
-      }
       SegmentedTabs({
         options: this.buildTabOptions(),
         selectedId: this.activeTab,
@@ -446,8 +465,6 @@ export struct BrowserMediaResourcesSheet {
         itemHeight: RESOURCE_TAB_BAR_HEIGHT - 6,
         fontSize: 14,
         barPadding: 3,
-        fallbackColor: $r('sys.color.ohos_id_color_background_transparent'),
-        barMaterialEnabled: false,
         onSelect: (id: string) => {
           this.changeActiveTab(id as MediaResourceSurfaceTab);
           this.syncSwiperToActiveTab(true);
@@ -458,9 +475,6 @@ export struct BrowserMediaResourcesSheet {
     }
   }
 
-  private shouldUseHdsMaterial(): boolean {
-    return isHdsMaterialAvailable();
-  }
 
   @Builder
   private buildList() {
@@ -480,7 +494,7 @@ export struct BrowserMediaResourcesSheet {
         this.syncActiveTabFromIndex(index);
       })
 
-      if (this.selectionMode && this.activeTab === 'other') {
+      if (this.selectionMode) {
         this.buildSelectionToolbar()
       }
     }
@@ -494,7 +508,7 @@ export struct BrowserMediaResourcesSheet {
       actions: [
         {
           airaIconId: 'browser.toolbar.selectAll',
-          title: this.allOtherResourcesSelected() ? $r('app.string.media_resource_deselect_all') : $r('app.string.ui_select_all'),
+          title: this.allResourcesSelected() ? $r('app.string.media_resource_deselect_all') : $r('app.string.ui_select_all'),
           action: () => { this.toggleSelectAll(); }
         },
         {
@@ -540,6 +554,13 @@ export struct BrowserMediaResourcesSheet {
           if (tab === 'video') {
             this.buildManifestDetailSection()
           }
+          if (this.filteredCandidatesForTab(tab).some(isSelectableMediaResource)) {
+            Text($r('app.string.media_resource_selection_hint'))
+              .width('100%')
+              .fontSize(12)
+              .fontColor(this.storedSecondaryTextColor)
+              .margin({ bottom: 12 })
+          }
           if (tab === 'video') {
             this.buildVideoCardList()
           } else {
@@ -553,7 +574,7 @@ export struct BrowserMediaResourcesSheet {
         left: this.layoutMode === 'phone' ? 16 : 0,
         right: this.layoutMode === 'phone' ? 16 : 0,
         top: this.layoutMode === 'phone' ? BROWSER_RESOURCE_SHEET_CONTENT_TOP_PADDING : 0,
-        bottom: this.selectionMode && tab === 'other' ? 96 :
+        bottom: this.isSelectingTab(tab) ? 96 :
           this.layoutMode === 'phone' ? BROWSER_SHEET_IMMERSIVE_BOTTOM_PADDING : 0
       })
     }
@@ -574,10 +595,6 @@ export struct BrowserMediaResourcesSheet {
   @Builder
   private buildOtherResourceList() {
     Column({ space: 12 }) {
-      Text($r('app.string.media_resource_selection_hint'))
-        .width('100%')
-        .fontSize(12)
-        .fontColor(this.storedSecondaryTextColor)
       if (this.imageCandidates().length > 0) {
         Text($r('app.string.media_resource_images_count', this.imageCandidates().length))
           .width('100%')
@@ -738,17 +755,26 @@ export struct BrowserMediaResourcesSheet {
       ForEach(this.filteredCandidatesForTab('video'), (candidate: MediaResourceListItem) => {
         BrowserResourceVideoCard({
           candidate: candidate,
+          selectionMode: this.isSelectingTab('video'),
+          selected: this.isSelected(candidate.id),
+          selectable: isSelectableMediaResource(candidate),
           accentColor: this.storedAccentColor,
           cardBackgroundColor: this.storedSurfaceBackgroundColor,
           cardBorderColor: this.layoutMode === 'large_screen' ? this.storedDividerColor : Color.Transparent,
           thumbnailBackgroundColor: this.storedControlBackgroundColor,
           primaryTextColor: this.storedPrimaryTextColor,
           secondaryTextColor: this.storedSecondaryTextColor,
+          onSelect: (candidateId: string) => {
+            this.toggleSelection(candidateId);
+          },
+          onBeginSelection: (candidateId: string) => {
+            this.beginSelection(candidateId);
+          },
           onAction: (candidateId: string, action: MediaResourceAction) => {
             this.onAction(candidateId, action);
           }
         })
-      }, (candidate: MediaResourceListItem) => candidate.id)
+      }, (candidate: MediaResourceListItem) => candidate.id + ':' + candidate.actions.join(','))
     }
     .width('100%')
   }
@@ -774,7 +800,7 @@ export struct BrowserMediaResourcesSheet {
     BrowserResourceImageGridCard({
       candidate: candidate,
       cardBackgroundColor: this.storedControlBackgroundColor,
-      selectionMode: this.selectionMode,
+      selectionMode: this.isSelectingTab('other'),
       selected: this.isSelected(candidate.id),
       selectable: isSelectableMediaResource(candidate),
       accentColor: this.storedAccentColor,
@@ -796,7 +822,7 @@ export struct BrowserMediaResourcesSheet {
   @Builder
   private buildResourceRow(candidate: MediaResourceListItem) {
     Row({ space: 12 }) {
-      if (this.selectionMode) {
+      if (this.isSelectingTab('other')) {
         BrowserResourceSelectionIndicator({
           selected: this.isSelected(candidate.id),
           accentColor: this.storedAccentColor
@@ -838,7 +864,7 @@ export struct BrowserMediaResourcesSheet {
             .fontColor(this.storedSecondaryTextColor)
             .layoutWeight(1)
 
-          if (!this.selectionMode) {
+          if (!this.isSelectingTab('other')) {
             this.buildActionButtons(candidate)
           }
         }
@@ -853,7 +879,7 @@ export struct BrowserMediaResourcesSheet {
     .padding({ left: 12, right: 12, top: 12, bottom: 12 })
     .alignItems(VerticalAlign.Center)
     .backgroundColor(this.isSelected(candidate.id) ? this.storedPressedBackgroundColor : Color.Transparent)
-    .accessibilityDescription(this.selectionMode ? resolveAppResourceText(this.isSelected(candidate.id)
+    .accessibilityDescription(this.isSelectingTab('other') ? resolveAppResourceText(this.isSelected(candidate.id)
       ? $r('app.string.media_resource_selected') : $r('app.string.media_resource_not_selected')) : '')
     .gesture(
       GestureGroup(
@@ -864,7 +890,7 @@ export struct BrowserMediaResourcesSheet {
           }),
         TapGesture()
           .onAction(() => {
-            if (this.selectionMode) {
+            if (this.isSelectingTab('other')) {
               this.toggleSelection(candidate.id);
             }
           })
@@ -966,16 +992,23 @@ export struct BrowserMediaResourcesSheet {
   }
 
   private reconcileSelection(): void {
-    this.selectedCandidateIds = reconcileMediaResourceSelection(
-      this.selectedCandidateIds, this.filteredCandidatesForTab('other')
-    );
-    if (this.selectionMode && this.filteredCandidatesForTab('other').length === 0) {
-      this.exitSelection();
+    if (!this.selectionMode) {
+      return;
     }
+    const visible = this.filteredCandidatesForTab(this.activeTab);
+    if (!visible.some(isSelectableMediaResource)) {
+      this.exitSelection();
+      return;
+    }
+    this.selectedCandidateIds = reconcileMediaResourceSelection(this.selectedCandidateIds, visible);
+  }
+
+  private isSelectingTab(tab: MediaResourceSurfaceTab): boolean {
+    return this.selectionMode && this.activeTab === tab;
   }
 
   private beginSelection(candidateId: string): void {
-    const candidate = this.filteredCandidatesForTab('other').find((item: MediaResourceListItem) => item.id === candidateId);
+    const candidate = this.filteredCandidatesForTab(this.activeTab).find((item: MediaResourceListItem) => item.id === candidateId);
     if (candidate === undefined || !isSelectableMediaResource(candidate)) {
       return;
     }
@@ -997,24 +1030,28 @@ export struct BrowserMediaResourcesSheet {
     return this.selectedCandidateIds.indexOf(candidateId) >= 0;
   }
 
-  private allOtherResourcesSelected(): boolean {
-    const selectable = this.filteredCandidatesForTab('other').filter(isSelectableMediaResource);
+  private selectableResources(): MediaResourceListItem[] {
+    return this.filteredCandidatesForTab(this.activeTab).filter(isSelectableMediaResource);
+  }
+
+  private allResourcesSelected(): boolean {
+    const selectable = this.selectableResources();
     return selectable.length > 0 && selectable.every((item: MediaResourceListItem) => this.isSelected(item.id));
   }
 
   private toggleSelectAll(): void {
-    this.selectedCandidateIds = this.allOtherResourcesSelected() ? [] :
-      this.filteredCandidatesForTab('other').filter(isSelectableMediaResource).map((item: MediaResourceListItem) => item.id);
+    this.selectedCandidateIds = this.allResourcesSelected() ? [] :
+      this.selectableResources().map((item: MediaResourceListItem) => item.id);
   }
 
   private selectedForAction(action: MediaResourceBatchAction): MediaResourceListItem[] {
-    return selectedMediaResourcesForAction(this.selectedCandidateIds, this.filteredCandidatesForTab('other'), action);
+    return selectedMediaResourcesForAction(this.selectedCandidateIds, this.filteredCandidatesForTab(this.activeTab), action);
   }
 
   private runBatchAction(action: MediaResourceBatchAction): void {
     const ids = this.selectedForAction(action).map((item: MediaResourceListItem) => item.id);
     if (ids.length > 0) {
-      this.onBatchAction(ids, action);
+      this.onBatchAction(ids, action, this.activeTab);
     }
   }
 
@@ -1255,6 +1292,9 @@ export struct BrowserMediaResourcesSheet {
 struct BrowserResourceVideoCard {
   @StorageProp(BROWSER_THEME_STORAGE_RESOLVED_MODE_KEY) private storedResolvedThemeMode: string = 'light';
   @Prop candidate: MediaResourceListItem = createEmptyMediaResourceListItem();
+  @Prop selectionMode: boolean = false;
+  @Prop selected: boolean = false;
+  @Prop selectable: boolean = false;
   @Prop accentColor: ResourceColor = '#0A59F7';
   @Prop cardBackgroundColor: ResourceColor = '#FFFFFF';
   @Prop cardBorderColor: ResourceColor = Color.Transparent;
@@ -1262,6 +1302,8 @@ struct BrowserResourceVideoCard {
   @Prop primaryTextColor: ResourceColor = '#111318';
   @Prop secondaryTextColor: ResourceColor = '#5F6875';
   @State menuVisible: boolean = false;
+  onSelect: (candidateId: string) => void = (_candidateId: string) => {};
+  onBeginSelection: (candidateId: string) => void = (_candidateId: string) => {};
   onAction: (candidateId: string, action: MediaResourceAction) => void =
     (_candidateId: string, _action: MediaResourceAction) => {};
 
@@ -1295,24 +1337,48 @@ struct BrowserResourceVideoCard {
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .layoutWeight(1)
 
-          this.buildPrimaryAction()
+          if (!this.selectionMode) {
+            this.buildPrimaryAction()
+          }
         }
         .width('100%')
         .alignItems(VerticalAlign.Center)
       }
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start)
+
+      if (this.selectionMode) {
+        BrowserResourceSelectionIndicator({ selected: this.selected, accentColor: this.accentColor })
+          .opacity(this.selectable ? 1 : 0.35)
+      }
     }
     .width('100%')
     .padding({ left: 10, right: 10, top: 10, bottom: 10 })
     .borderRadius(RESOURCE_VIDEO_CARD_RADIUS)
     .backgroundColor(this.cardBackgroundColor)
-    .border({ width: 0.5, color: this.cardBorderColor })
+    .border({ width: 0.5, color: this.selected ? this.accentColor : this.cardBorderColor })
+    .accessibilityDescription(this.selectionMode ? resolveAppResourceText(this.selected
+      ? $r('app.string.media_resource_selected') : $r('app.string.media_resource_not_selected')) : '')
     .gesture(
-      LongPressGesture({ fingers: 1, repeat: false, duration: 450 })
-        .onAction(() => {
-          this.openMenu();
-        })
+      GestureGroup(
+        GestureMode.Exclusive,
+        LongPressGesture({ fingers: 1, repeat: false, duration: 450 })
+          .onAction(() => {
+            if (this.selectable) {
+              this.onBeginSelection(this.candidate.id);
+            } else if (!this.selectionMode) {
+              this.openMenu();
+            }
+          }),
+        TapGesture()
+          .onAction(() => {
+            if (!this.selectionMode) {
+              this.openMenu();
+            } else if (this.selectable) {
+              this.onSelect(this.candidate.id);
+            }
+          })
+      )
     )
     .bindContextMenu(this.menuVisible, this.buildMenu(), {
       preview: this.buildMenuPreview(),
@@ -1385,6 +1451,16 @@ struct BrowserResourceVideoCard {
   @Builder
   private buildMenu() {
     Menu() {
+      if (this.selectable && !this.selectionMode) {
+        MenuItem({
+          startIcon: $r('sys.symbol.checkmark_circle'),
+          content: $r('app.string.media_resource_select')
+        })
+          .onClick(() => {
+            this.menuVisible = false;
+            this.onBeginSelection(this.candidate.id);
+          })
+      }
       if (this.candidate.actions.indexOf('parse_manifest') >= 0) {
         MenuItem({
           startIcon: $r('sys.symbol.doc_text_fill'),

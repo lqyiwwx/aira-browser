@@ -2,7 +2,7 @@ import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AppRuntimeContext } from '../runtime/AppRuntimeContext';
 import { BrowserDatabase, sharedBrowserDatabase as sharedBrowserDatabaseInstance } from '../../data/database/BrowserDatabase';
-import { ArkAiraSyncConfigStorageAdapter } from '../../data/preferences/ArkAiraSyncConfigStorageAdapter';
+import { appSyncConfigStore } from '../../data/preferences/ArkAiraSyncConfigStorageAdapter';
 import { ArkPreferencesStorageAdapter } from '../../data/preferences/ArkPreferencesStorageAdapter';
 import { BrowserMigrationRepository } from '../../data/preferences/BrowserMigrationRepository';
 import { PreferencesRepository } from '../../data/preferences/PreferencesRepository';
@@ -147,6 +147,7 @@ import {
   BROWSER_THEME_STORAGE_TEXT_PRIMARY_KEY,
   BROWSER_THEME_STORAGE_TEXT_SECONDARY_KEY
 } from '../../core/theme/BrowserThemeStorageKeys';
+import { syncBrowserMaterialPreference } from '../../core/theme/BrowserMaterialPolicy';
 import { DownloadRuntimeService } from '../../services/download/DownloadRuntimeService';
 import { DownloadPolicyService } from '../../services/download/DownloadPolicyService';
 import { DownloadV2Service } from '../../services/downloadv2/DownloadV2Service';
@@ -209,6 +210,8 @@ import { LocalBackupCoordinator } from '../../core/backup/LocalBackupCoordinator
 import { LocalBackupService } from '../../services/backup/LocalBackupService';
 import { AiraCloudBookmarkV4RecoveryService } from
   '../../services/sync/AiraCloudBookmarkV4RecoveryService';
+import { BrowserCacheMaintenanceCoordinator } from '../../core/settings/BrowserCacheMaintenanceCoordinator';
+import { BrowserWindowRuntime } from '../runtime/BrowserWindowRuntime';
 import { BrowserUserAgentHostPolicyService } from '../../services/web/BrowserUserAgentHostPolicyService';
 import {
   BrowserFingerprintPrivacyPolicyService
@@ -235,6 +238,14 @@ interface BrowserRuntimeIdleWarmupTask {
 }
 
 export const sharedBrowserDatabase: BrowserDatabase = sharedBrowserDatabaseInstance;
+export const sharedBrowserCacheMaintenance: BrowserCacheMaintenanceCoordinator =
+  new BrowserCacheMaintenanceCoordinator(
+    async (): Promise<string[]> => {
+      const savedIds = await sharedBrowserDatabase.listPersistedTabIds();
+      return savedIds.concat(BrowserWindowRuntime.listRetainedTabIds());
+    },
+    () => sharedBrowserDatabase.listPersistedSnapshotPaths()
+  );
 export const sharedPersonalizationSyncConfigStore: PersonalizationSyncConfigStore =
   new PersonalizationSyncConfigStore();
 export const sharedPreferencesRepository: PreferencesRepository =
@@ -279,7 +290,6 @@ export const sharedSearchEngineRepository: SearchEngineRepository = new SearchEn
       .then((): void => undefined);
   }
 );
-const sharedUserScriptRepository: UserScriptRepository = new UserScriptRepository();
 const sharedUserScriptRiskConsentRepository: UserScriptRiskConsentRepository =
   new UserScriptRiskConsentRepository();
 const sharedUserScriptRuntimeStateRepository: UserScriptRuntimeStateRepository =
@@ -287,6 +297,7 @@ const sharedUserScriptRuntimeStateRepository: UserScriptRuntimeStateRepository =
 const sharedUserScriptValueStateStore: UserScriptValueStateStore =
   new UserScriptValueStateStore(new UserScriptValueFileAdapter());
 sharedUserScriptValueStateStore.attachDiagnosticSink(sharedUserScriptRuntimeStateRepository);
+const sharedUserScriptRepository: UserScriptRepository = new UserScriptRepository(sharedUserScriptValueStateStore);
 const sharedUserScriptRuntimeReadinessCoordinator: UserScriptRuntimeReadinessCoordinator =
   new UserScriptRuntimeReadinessCoordinator(
     sharedUserScriptRepository,
@@ -456,8 +467,7 @@ export const sharedRecentlyClosedTabRepository: RdbRecentlyClosedTabRepository =
   new RdbRecentlyClosedTabRepository(sharedBrowserDatabase, undefined, sharedRecentlyClosedTabSnapshotStore);
 export const sharedOfflinePageRepository: RdbOfflinePageRepository =
   new RdbOfflinePageRepository(sharedBrowserDatabase);
-export const sharedAiraSyncConfigStore: AiraSyncConfigStore =
-  new AiraSyncConfigStore(new ArkAiraSyncConfigStorageAdapter());
+export const sharedAiraSyncConfigStore: AiraSyncConfigStore = appSyncConfigStore;
 sharedCrossDeviceTabPresenceCoordinator.configureSyncConfigStore(sharedAiraSyncConfigStore);
 const sharedHistorySyncService: HistorySyncService = new HistorySyncService(
   sharedBrowserDatabase,
@@ -651,8 +661,7 @@ const sharedSyncExperienceProviderOperations: SyncExperienceProviderOperations =
     sharedPersonalizationSyncService,
     sharedMembershipFeature,
     sharedSyncExperienceProviderActivation,
-    sharedSyncExperienceAutomaticRuntime,
-    sharedSyncRemoteStatusCoordinator
+    sharedSyncExperienceAutomaticRuntime
   );
 const sharedSyncExperienceAdvancedOperations: SyncExperienceAdvancedOperations =
   new SyncExperienceAdvancedOperations(
@@ -820,6 +829,7 @@ export function initializeBrowserAppFirstPaintReadiness(abilityContext: common.U
         sharedSyncExperienceCoordinator.bindPreferenceChanges(sharedPreferencesRepository);
         sharedBrowserThemeModeCoordinator.applyThemeMode(sharedPreferencesRepository.getPreferences().themeMode);
         syncBrowserThemeAppStorage();
+        syncBrowserMaterialPreference(sharedPreferencesRepository.getPreferences().experiments.forceExquisiteMaterial);
         if (!browserThemePreferenceSubscriptionAttached) {
           browserThemePreferenceSubscriptionAttached = true;
           sharedPreferencesRepository.subscribe((_preferences, scope) => {
@@ -851,6 +861,7 @@ export function initializeBrowserAppFirstPaintReadiness(abilityContext: common.U
           browserExperimentPreferenceSubscriptionAttached = true;
           sharedPreferencesRepository.subscribe((preferences, scope) => {
             if (scope === 'experiments') {
+              syncBrowserMaterialPreference(preferences.experiments.forceExquisiteMaterial);
               sharedSearchEngineRoutingService.invalidateAvailabilityCache();
               scheduleSearchEngineFallbackWarmup();
               sharedArkWebAppProxyService.applyFromExperimentSettings(preferences.experiments)
@@ -1459,6 +1470,10 @@ export function refreshBrowserThemeForSystemConfigurationChange(
     return;
   }
   sharedBrowserThemeModeCoordinator.syncSystemColorMode(colorMode ?? AppRuntimeContext.getUIAbilityContext().config.colorMode);
-  syncBrowserThemeAppStorage();
+  // Before bootstrap there is no preference listener to publish the theme.
+  // Once bound, the synchronous notification below already performs this write.
+  if (!browserThemePreferenceSubscriptionAttached) {
+    syncBrowserThemeAppStorage();
+  }
   sharedPreferencesRepository.notifyThemeModePresentationChanged();
 }

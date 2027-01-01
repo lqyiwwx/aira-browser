@@ -1,5 +1,4 @@
 import { common } from '@kit.AbilityKit';
-import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
   BrowserDataScope,
   BrowserProfileId,
@@ -50,9 +49,7 @@ import {
 import { BrowserFingerprintPrivacyPolicyService } from '../../services/privacy/BrowserFingerprintPrivacyPolicyService';
 import { resolveAppResourceText } from '../resources/AppResourceText';
 
-const PROTECTION_DEBUG_DOMAIN: number = 0x0000;
-const PROTECTION_DEBUG_TAG: string = 'ProtectionCountDiag';
-const PROTECTION_DEBUG_PREFIX: string = '[DEBUG-protection-count-20260808]';
+const PROTECTION_PRESENTATION_DELAY_MS: number = 80;
 
 export type BrowserSiteInfoSheetMode =
   'security' |
@@ -63,7 +60,8 @@ export type BrowserSiteInfoSheetMode =
   'permission_microphone' |
   'permission_location' |
   'permission_sensor' |
-  'permission_clipboard';
+  'permission_clipboard' |
+  'permission_popup';
 
 type BrowserSiteControlsNavigationDirection = 'none' | 'forward' | 'backward';
 
@@ -93,10 +91,10 @@ export class BrowserSiteControlsSessionState {
   returnMode: BrowserSiteInfoSheetMode = 'overview';
   navigationDirection: BrowserSiteControlsNavigationDirection = 'none';
   permissionDraft: SitePermissionDraftState = {
-    origin: '', camera: 'ask', microphone: 'ask', location: 'ask', sensor: 'ask', clipboard: 'ask'
+    origin: '', camera: 'ask', microphone: 'ask', location: 'ask', sensor: 'ask', clipboard: 'ask', popup: 'ask'
   };
   savedPermissionDraft: SitePermissionDraftState = {
-    origin: '', camera: 'ask', microphone: 'ask', location: 'ask', sensor: 'ask', clipboard: 'ask'
+    origin: '', camera: 'ask', microphone: 'ask', location: 'ask', sensor: 'ask', clipboard: 'ask', popup: 'ask'
   };
   relatedOrigins: string[] = [];
   data: BrowserSiteControlsDataState = {
@@ -256,6 +254,9 @@ export class BrowserSiteControlsRuntimeCoordinator {
     DEFAULT_BROWSER_SITE_CONTROLS_APPLICATION_SNAPSHOT;
   private guardianDays: number = 0;
   private pendingTrackingRefreshTimer: number = -1;
+  private pendingProtectionTimer: number = -1;
+  private pendingProtectionTabId: string = '';
+  private applyingProtectionSnapshot: boolean = false;
   private readonly protectionFeedbackSessionCoordinator: BrowserWebProtectionFeedbackSessionCoordinator;
 
   constructor(
@@ -282,7 +283,11 @@ export class BrowserSiteControlsRuntimeCoordinator {
     this.applicationShell = applicationShell;
     this.protectionFeedbackSessionCoordinator = new BrowserWebProtectionFeedbackSessionCoordinator({
       isTabActive: (tabId: string): boolean => this.resolveApplicationContext().activeTabId === tabId,
-      onPresentationChanged: (): void => this.publishApplicationSnapshot()
+      onPresentationChanged: (): void => {
+        if (!this.applyingProtectionSnapshot) {
+          this.publishApplicationSnapshot();
+        }
+      }
     });
   }
 
@@ -421,9 +426,15 @@ export class BrowserSiteControlsRuntimeCoordinator {
 
   refreshTrackingProtectionStatus(force: boolean = false): void {
     const context = this.resolveApplicationContext();
+    if (this.updateTrackingProtectionStatus(context, force)) {
+      this.publishApplicationSnapshot(context);
+    }
+  }
+
+  private updateTrackingProtectionStatus(context: BrowserSiteControlsApplicationContext, force: boolean): boolean {
     if (!force && !this.requirePageToolsSurface().isActive('siteInfo') && context.shouldDeferTrackingRefresh) {
       this.scheduleTrackingProtectionStatusRefresh(context.trackingRefreshDelayMs);
-      return;
+      return false;
     }
     this.clearTrackingProtectionStatusTimer();
     const status = this.adBlockCoordinator.resolveProtectionStatus(
@@ -438,46 +449,78 @@ export class BrowserSiteControlsRuntimeCoordinator {
     const privacyCoverage = this.adBlockCoordinator.resolvePrivacyCoverage(this.buildAdBlockContext(context));
     this.sessionState.protection.privacyCoverageState = privacyCoverage.state;
     this.sessionState.protection.privacyCoverageSummary = privacyCoverage.summary;
-    this.publishApplicationSnapshot();
+    return true;
   }
 
   refreshActiveProtectionPresentation(): void {
+    this.cancelProtectionPresentation();
     const context = this.resolveApplicationContext();
     const snapshot = this.adBlockCoordinator.getPageProtectionSnapshot(context.activeTabId);
     this.sessionState.protection.blockedCount = snapshot.totalActionCount;
     this.sessionState.protection.requestBlockingCount = snapshot.requestBlockingCount;
     this.sessionState.protection.linkCleaningCount = snapshot.linkCleaningCount;
     this.sessionState.protection.elementHidingCount = snapshot.elementHidingCount;
-    const privacyCoverage = this.adBlockCoordinator.resolvePrivacyCoverage(this.buildAdBlockContext(context));
-    this.sessionState.protection.privacyCoverageState = privacyCoverage.state;
-    this.sessionState.protection.privacyCoverageSummary = privacyCoverage.summary;
-    this.protectionFeedbackSessionCoordinator.observe(snapshot, context.privacyMode);
-    hilog.info(
-      PROTECTION_DEBUG_DOMAIN,
-      PROTECTION_DEBUG_TAG,
-      '%{public}s refresh generation=%{public}d total=%{public}d request=%{public}d link=%{public}d element=%{public}d',
-      PROTECTION_DEBUG_PREFIX,
-      snapshot.navigationGeneration,
-      snapshot.totalActionCount,
-      snapshot.requestBlockingCount,
-      snapshot.linkCleaningCount,
-      snapshot.elementHidingCount
-    );
-    this.publishApplicationSnapshot();
-    this.refreshTrackingProtectionStatus();
+    // Feedback can synchronously notify when its confirmation is already visible.
+    // Publish it together with the counters and coverage, once for this batch.
+    this.applyingProtectionSnapshot = true;
+    try {
+      this.protectionFeedbackSessionCoordinator.observe(snapshot, context.privacyMode);
+    } finally {
+      this.applyingProtectionSnapshot = false;
+    }
+    this.updateTrackingProtectionStatus(context, false);
+    this.publishApplicationSnapshot(context);
+  }
+
+  private scheduleProtectionPresentation(tabId: string): void {
+    if (this.pendingProtectionTabId === tabId && this.pendingProtectionTimer >= 0) {
+      return;
+    }
+    this.cancelProtectionPresentation();
+    this.pendingProtectionTabId = tabId;
+    const generation = this.adBlockCoordinator.getPageProtectionSnapshot(tabId).navigationGeneration;
+    const publish = (): void => {
+      this.pendingProtectionTimer = -1;
+      const context = this.resolveApplicationContext();
+      if (context.activeTabId !== tabId ||
+        this.adBlockCoordinator.getPageProtectionSnapshot(tabId).navigationGeneration !== generation) {
+        this.pendingProtectionTabId = '';
+        return;
+      }
+      if (context.shouldDeferTrackingRefresh && !this.requirePageToolsSurface().isActive('siteInfo')) {
+        this.pendingProtectionTimer = setTimeout(publish, Math.max(
+          PROTECTION_PRESENTATION_DELAY_MS,
+          context.trackingRefreshDelayMs
+        ));
+        return;
+      }
+      this.refreshActiveProtectionPresentation();
+    };
+    this.pendingProtectionTimer = setTimeout(publish, PROTECTION_PRESENTATION_DELAY_MS);
+  }
+
+  private cancelProtectionPresentation(): void {
+    if (this.pendingProtectionTimer >= 0) {
+      clearTimeout(this.pendingProtectionTimer);
+    }
+    this.pendingProtectionTimer = -1;
+    this.pendingProtectionTabId = '';
   }
 
   resetPageProtectionFeedback(tabId: string): void {
+    if (this.pendingProtectionTabId === tabId) {
+      this.cancelProtectionPresentation();
+    }
     const context = this.resolveApplicationContext(tabId);
     const snapshot = this.adBlockCoordinator.getPageProtectionSnapshot(tabId);
-    this.protectionFeedbackSessionCoordinator.resetForNavigation(snapshot, context.privacyMode);
     if (tabId === context.activeTabId) {
       this.sessionState.protection.blockedCount = 0;
       this.sessionState.protection.requestBlockingCount = 0;
       this.sessionState.protection.linkCleaningCount = 0;
       this.sessionState.protection.elementHidingCount = 0;
-      this.publishApplicationSnapshot();
     }
+    // resetForNavigation notifies the observer synchronously with the cleared counters.
+    this.protectionFeedbackSessionCoordinator.resetForNavigation(snapshot, context.privacyMode);
   }
 
   setLargeScreenAddressEditing(editing: boolean): void {
@@ -489,6 +532,13 @@ export class BrowserSiteControlsRuntimeCoordinator {
   }
 
   clearPrivateProtectionSession(profileId: BrowserProfileId): void {
+    if (this.pendingProtectionTimer >= 0) {
+      const context = this.resolveApplicationContext(this.pendingProtectionTabId);
+      if (context.activeTabId !== this.pendingProtectionTabId || context.dataScope === 'session_ephemeral' ||
+        context.privacyMode === 'private') {
+        this.cancelProtectionPresentation();
+      }
+    }
     this.adBlockCoordinator.clearPrivateSiteProtectionOverrides(profileId);
     this.protectionFeedbackSessionCoordinator.clearPrivateSessions();
   }
@@ -511,7 +561,7 @@ export class BrowserSiteControlsRuntimeCoordinator {
       strengthenForSmoothScroll: context.strengthenAdBlockingForSmoothScroll
     });
     if (response !== null && tabId === context.activeTabId) {
-      this.refreshActiveProtectionPresentation();
+      this.scheduleProtectionPresentation(tabId);
     }
     return response;
   }
@@ -524,11 +574,12 @@ export class BrowserSiteControlsRuntimeCoordinator {
       currentPageUrl: this.resolveContextPageUrl(context)
     });
     if (result.totalActionCount > 0 && tabId === context.activeTabId) {
-      this.refreshActiveProtectionPresentation();
+      this.scheduleProtectionPresentation(tabId);
     }
   }
 
   handleShellDisappear(): void {
+    this.cancelProtectionPresentation();
     this.clearTrackingProtectionStatusTimer();
     this.closeSession(true);
   }
@@ -621,7 +672,8 @@ export class BrowserSiteControlsRuntimeCoordinator {
       microphone: draft.microphone,
       location: draft.location,
       sensor: draft.sensor,
-      clipboard: draft.clipboard
+      clipboard: draft.clipboard,
+      popup: draft.popup
     }, kind, rule);
     this.notifySessionChanged();
   }
@@ -705,6 +757,7 @@ export class BrowserSiteControlsRuntimeCoordinator {
     return this.adBlockCoordinator.queryCosmeticResourcesForFrame({
       tabId: tabId,
       pageUrl: frameUrl,
+      topPageUrl: context.currentUrl,
       capabilitySupported: this.sessionState.protection.capabilitySupported,
       controllerAttached: context.controllerAttached,
       profileId: context.profileId,
@@ -786,7 +839,7 @@ export class BrowserSiteControlsRuntimeCoordinator {
       }
       await this.sitePolicyService.persistPermissionDraftForOrigins(updateOrigins, {
         camera: draft.camera, microphone: draft.microphone, location: draft.location,
-        sensor: draft.sensor, clipboard: draft.clipboard
+        sensor: draft.sensor, clipboard: draft.clipboard, popup: draft.popup
       }, context.profileId, context.dataScope);
       const settings = this.resolveEffectiveSitePermissionSettings(
         origin, currentOrigin, context.profileId, context.dataScope
@@ -1024,6 +1077,9 @@ export class BrowserSiteControlsRuntimeCoordinator {
     if (kind === 'clipboard') {
       return 'permission_clipboard';
     }
+    if (kind === 'popup') {
+      return 'permission_popup';
+    }
     return 'permission_sensor';
   }
 
@@ -1067,7 +1123,8 @@ export class BrowserSiteControlsRuntimeCoordinator {
       microphone: draft.microphone,
       location: draft.location,
       sensor: draft.sensor,
-      clipboard: draft.clipboard
+      clipboard: draft.clipboard,
+      popup: draft.popup
     };
   }
 
@@ -1112,8 +1169,8 @@ export class BrowserSiteControlsRuntimeCoordinator {
     return snapshot;
   }
 
-  private publishApplicationSnapshot(): void {
-    const context = this.resolveApplicationContext();
+  private publishApplicationSnapshot(activeContext?: BrowserSiteControlsApplicationContext): void {
+    const context = activeContext ?? this.resolveApplicationContext();
     const protectionActivity = this.adBlockCoordinator.getProtectionActivitySummary();
     this.applicationSnapshot = {
       session: this.copySessionState(),
@@ -1137,13 +1194,13 @@ export class BrowserSiteControlsRuntimeCoordinator {
   }
 
   private resolveApplicationContext(tabId?: string): BrowserSiteControlsApplicationContext {
-    const current = this.tabScopedEventContextCoordinator.resolveCurrentContext();
-    const targetTabId = tabId !== undefined && tabId.length > 0 ? tabId : current.activeTabId;
+    const targetTabId = tabId !== undefined && tabId.length > 0
+      ? tabId : this.tabScopedEventContextCoordinator.resolveCurrentContext().activeTabId;
     const target = this.tabScopedEventContextCoordinator.resolveContext(targetTabId);
     const runtimeFacts = this.applicationShell.readRuntimeFacts();
     const missingInactiveTarget = !target.isActiveTab && target.tab === undefined;
     return {
-      activeTabId: current.activeTabId,
+      activeTabId: target.activeTabId,
       targetTabId: targetTabId,
       currentUrl: missingInactiveTarget ? '' : target.currentUrl,
       addressInput: target.addressInput,

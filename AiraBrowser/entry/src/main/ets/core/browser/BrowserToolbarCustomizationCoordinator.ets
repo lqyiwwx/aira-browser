@@ -85,6 +85,15 @@ export class BrowserToolbarCustomizationCoordinator {
       .then((preferences) => preferences.appearance.bottomToolbarScrollBehavior);
   }
 
+  async persistToolbarPageColorEnabled(
+    enabled: boolean,
+    boundary: BrowserToolbarCustomizationBoundary
+  ): Promise<boolean> {
+    this.ensureDevicePreferenceWriteAllowed(boundary);
+    const preferences = await this.preferencesRepository.updateToolbarPageColorEnabled(enabled);
+    return preferences.appearance.toolbarPageColorEnabled;
+  }
+
   persistToolbarChromeStyle(
     style: BrowserToolbarChromeStyle,
     boundary: BrowserToolbarCustomizationBoundary
@@ -151,6 +160,7 @@ export class BrowserToolbarCustomizationCoordinator {
       forceEnableWebZoom: current.forceEnableWebZoom,
       webBottomSafeAreaEnabled: webBottomSafeAreaEnabled,
       smartGripTabsActionsEnabled: current.smartGripTabsActionsEnabled,
+      forceExquisiteMaterial: current.forceExquisiteMaterial,
       webVideoTakeoverEnabled: current.webVideoTakeoverEnabled,
       novelModeEnabled: current.novelModeEnabled,
       novelAutoTakeoverEnabled: current.novelAutoTakeoverEnabled,

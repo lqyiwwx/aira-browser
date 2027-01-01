@@ -16,6 +16,7 @@ import {
   BROWSER_BOTTOM_ADDRESS_PANEL_FLOATING_VERTICAL_PADDING,
   BROWSER_BOTTOM_ADDRESS_PANEL_PEEK_HEIGHT,
   BROWSER_BOTTOM_ADDRESS_PANEL_LOW_HEIGHT,
+  BROWSER_BOTTOM_CHROME_LAYOUT_HEIGHT,
   BROWSER_BOTTOM_PANEL_FLOATING_BLOCK_GAP
 } from '../../../core/browser/BrowserBottomAddressPanelMetrics';
 import {
@@ -218,7 +219,6 @@ export struct BrowserDetentBottomPanel {
   @Prop floatingHeaderInteractionEnabled: boolean = true;
   @Prop floatingHeaderHorizontalPadding: number =
     BROWSER_BOTTOM_ADDRESS_PANEL_FLOATING_HEADER_HORIZONTAL_PADDING;
-  @Prop floatingHeaderPresentationTranslateY: number = 0;
   @Prop floatingHeaderInteractionWidth: number = 0;
   @Prop floatingHeaderInteractionHeight: number = 0;
   @Prop floatingHeaderInteractionOffsetY: number = 0;
@@ -324,7 +324,9 @@ export struct BrowserDetentBottomPanel {
       if (this.shouldPrepareFloatingExpandedContent()) {
         this.buildFloatingOverlayExpandedSurface()
       }
-      this.buildFloatingOverlayHeaderShadowSurface()
+      if (this.floatingHeaderChromeVisible) {
+        this.buildFloatingOverlayHeaderShadowSurface()
+      }
       this.buildFloatingOverlayHeaderSurface()
     }
     .width('100%')
@@ -441,9 +443,7 @@ export struct BrowserDetentBottomPanel {
       .borderRadius(BROWSER_DETENT_FLOATING_HEADER_RADIUS)
       .shadow(this.resolveFloatingPanelShadow())
       .position({ x: this.resolveFloatingHeaderSurfaceOffsetX(), y: this.resolveFloatingHeaderGlobalTop() })
-      .translate({
-        y: this.floatingHostResizeTranslateY + this.floatingHeaderPresentationTranslateY
-      })
+      .translate({ y: this.floatingHostResizeTranslateY })
       .opacity(this.resolveFloatingHeaderShadowOpacity())
       .animation({
         duration: this.resolveFloatingSurfaceMotionDuration(),
@@ -455,8 +455,10 @@ export struct BrowserDetentBottomPanel {
   @Builder
   private buildFloatingOverlayHeaderSurface() {
     Stack({ alignContent: Alignment.Center }) {
-      this.buildFloatingOverlayHeaderMaterialBackground()
-      this.buildFloatingOverlayHeaderColorOverlay()
+      if (this.floatingHeaderChromeVisible) {
+        this.buildFloatingOverlayHeaderMaterialBackground()
+        this.buildFloatingOverlayHeaderColorOverlay()
+      }
       Column({ space: 0 }) {
         if (this.showDragHandle) {
           this.buildDragHandle()
@@ -469,7 +471,7 @@ export struct BrowserDetentBottomPanel {
         left: this.floatingHeaderHorizontalPadding,
         right: this.floatingHeaderHorizontalPadding,
         top: BROWSER_BOTTOM_ADDRESS_PANEL_FLOATING_VERTICAL_PADDING,
-        bottom: BROWSER_BOTTOM_ADDRESS_PANEL_FLOATING_VERTICAL_PADDING
+        bottom: this.floatingHeaderChromeVisible ? BROWSER_BOTTOM_ADDRESS_PANEL_FLOATING_VERTICAL_PADDING : 0
       })
       // Pure layout container filling the header box. Left at the default it becomes the hit target
       // for every touch in that box, including the blank space beside the collapsed capsule, and the
@@ -478,17 +480,15 @@ export struct BrowserDetentBottomPanel {
       .hitTestBehavior(HitTestMode.None)
     }
     .width(this.resolveFloatingHeaderSurfaceWidth())
-    .height(this.getFloatingHeaderHeight())
+    .height(this.resolveFloatingHeaderSurfaceHeight())
     .borderRadius(BROWSER_DETENT_FLOATING_HEADER_RADIUS)
     .shadow(this.resolveEmptyFloatingShadow())
-    .position({ x: this.resolveFloatingHeaderSurfaceOffsetX(), y: this.resolveFloatingHeaderGlobalTop() })
-    .translate({
-      y: this.floatingHostResizeTranslateY + this.floatingHeaderPresentationTranslateY
-    })
+    .position({ x: this.resolveFloatingHeaderSurfaceOffsetX(), y: this.resolveFloatingHeaderLayoutTop() })
+    .translate({ y: this.resolveFloatingHeaderTranslateY() })
     .opacity(this.resolveFloatingHeaderPresentationOpacity())
     .animation({
       duration: this.resolveFloatingSurfaceMotionDuration(),
-      curve: this.getPanelAnimationCurve()
+      curve: this.shouldTranslateToolbarDrag() ? Curve.Linear : this.getPanelAnimationCurve()
     })
     .responseRegion({
       x: this.resolveFloatingHeaderInteractionOffsetX(),
@@ -1291,6 +1291,14 @@ export struct BrowserDetentBottomPanel {
     return this.resolveOverlayPanelOffsetX() + this.resolveFloatingHeaderHorizontalInset();
   }
 
+  private resolveFloatingHeaderSurfaceHeight(): number {
+    // Include the capsule's bottom edge in the hit-test tree without changing the detent anchor
+    // or extending the area that blocks page touches when the full toolbar is visible.
+    const height = this.getFloatingHeaderHeight();
+    return this.floatingHeaderChromeVisible ? height :
+      Math.max(height, BROWSER_BOTTOM_ADDRESS_PANEL_FLOATING_VERTICAL_PADDING + BROWSER_BOTTOM_CHROME_LAYOUT_HEIGHT);
+  }
+
   private resolveFloatingHeaderInteractionWidth(): number {
     const surfaceWidth = this.resolveFloatingHeaderSurfacePixelWidth();
     if (this.floatingHeaderInteractionWidth <= 0) {
@@ -1314,7 +1322,7 @@ export struct BrowserDetentBottomPanel {
 
   private resolveFloatingHeaderInteractionOffsetY(): number {
     const maximumOffsetY = Math.max(0,
-      this.getFloatingHeaderHeight() - this.resolveFloatingHeaderInteractionHeight());
+      this.resolveFloatingHeaderSurfaceHeight() - this.resolveFloatingHeaderInteractionHeight());
     return Math.max(0, Math.min(maximumOffsetY, this.floatingHeaderInteractionOffsetY));
   }
 
@@ -1787,6 +1795,37 @@ export struct BrowserDetentBottomPanel {
   private hasHostGeometryChangedSinceLastSync(): boolean {
     return Math.abs(this.hostWidth - this.lastGeometrySyncHostWidth) >= 1 ||
       Math.abs(this.hostHeight - this.lastGeometrySyncHostHeight) >= 1;
+  }
+
+  // Moving the layout bounds of three native glass bars can expose unfiltered web content for a frame.
+  // Keep the resting layout during a drag. The gesture and release logic still use the full panel height.
+  private shouldTranslateToolbarDrag(): boolean {
+    return this.isDraggingPanel && !this.floatingHeaderChromeVisible &&
+      !this.isFloatingInputLayout() && this.panelDetent === 'low';
+  }
+
+  // A full scroll hide keeps the three native glass bars mounted at the low detent.
+  // Global coordinates include the offscreen travel for other panel surfaces and
+  // measurements. Move just that distance out of the header's layout animation.
+  private resolveFloatingHeaderScrollTranslateY(): number {
+    return !this.floatingHeaderChromeVisible && this.panelDetent === 'low' && !this.isFloatingInputLayout() ?
+      this.resolveOverlayPanelTranslateY() : 0;
+  }
+
+  private resolveFloatingHeaderLayoutTop(): number {
+    const top = this.shouldTranslateToolbarDrag() ?
+      this.resolveFixedFloatingHeaderGlobalTop() : this.resolveFloatingHeaderGlobalTop();
+    return top - this.resolveFloatingHeaderScrollTranslateY();
+  }
+
+  private resolveFloatingHeaderTranslateY(): number {
+    const offset = this.floatingHostResizeTranslateY + this.resolveFloatingHeaderScrollTranslateY();
+    if (!this.shouldTranslateToolbarDrag()) {
+      return offset;
+    }
+    const travel = this.resolveFloatingHeaderGlobalTop() - this.resolveFixedFloatingHeaderGlobalTop();
+    const context = this.getUIContext();
+    return offset + context.px2vp(Math.round(context.vp2px(travel)));
   }
 
   private resolveFloatingHeaderGlobalTop(): number {

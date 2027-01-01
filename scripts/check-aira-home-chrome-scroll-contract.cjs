@@ -149,6 +149,8 @@ function buildCustomHomepageState(kind, hideToolbarOnScroll, showSystemSearchBar
 }
 
 const scrollModule = evaluateCommonJs(scrollCoordinatorPath, () => ({}));
+const chromeMetrics = evaluateCommonJs(
+  path.join(path.dirname(chromePresentationPath), 'BrowserBottomAddressPanelMetrics.ets'), () => ({}));
 const homeModule = evaluateCommonJs(homeCoordinatorPath, (request) => {
   if (request === './BrowserBottomChromeScrollCoordinator') {
     return scrollModule;
@@ -348,6 +350,181 @@ function checkHiddenFloatingHeaderHitTesting() {
     rendererSource.slice(compactStart, compactEnd).includes('HitTestMode.BLOCK_HIERARCHY : HitTestMode.None'),
     'the collapsed capsule must block the page inside its own box while the header host releases it'
   );
+}
+
+function checkHomeSettingsButton() {
+  const row = fs.readFileSync(path.join(path.dirname(classicHomeFramePath), 'HomeSettingsActionRow.ets'), 'utf8');
+  const frame = fs.readFileSync(classicHomeFramePath, 'utf8');
+  const button = row.indexOf('Button() {');
+  const glass = row.indexOf('BrowserFloatingGlassMaterialSurface({');
+  const shield = row.indexOf('.hitTestBehavior(HitTestMode.BLOCK_DESCENDANTS)');
+  const click = row.indexOf('.onClick(');
+  assert(button >= 0 && glass > button && shield > glass && click > shield &&
+    row.slice(shield, click).includes('}') && row.slice(click).includes('this.onOpenSettings()'),
+    'the decorative glass TabBar must leave taps to the Home settings button and scrolling to its parent');
+  const settingsRow = frame.slice(frame.indexOf('HomeSettingsActionRow({'));
+  assert(/onOpenSettings:\s*\(\) => \{\s*this\.onAction\(\{ type: 'open_home_settings' \}\)/.test(settingsRow),
+    'the Home settings button must request the homepage settings sheet');
+
+  const { BrowserTabHomeCoordinator } = evaluateCommonJs(tabHomePath, () => ({}));
+  const coordinator = Object.create(BrowserTabHomeCoordinator.prototype);
+  const events = [];
+  coordinator.shell = { applyState: state => { if (state.endSearchInvocation) events.push('endSearch'); } };
+  coordinator.dependencies = { transientSurfaceCoordinator: { openSystemSheet: type => events.push(type) } };
+  coordinator.handleContentAction({ type: 'open_home_settings' });
+  assert(events.join(',') === 'endSearch,homeSettings', 'one settings tap must end search and open Home settings once');
+}
+
+function checkFloatingToolbarMaterial() {
+  const accessPath = path.resolve(path.dirname(addressPanelPath), '../common/ArkUiMaterialAccess.ets');
+  const renderer = fs.readFileSync(path.join(path.dirname(addressPanelPath), 'BrowserBottomChromeRenderer.ets'), 'utf8');
+  const uiMaterial = {
+    MaterialState: { DISABLE: 2 },
+    MaterialLevel: { EXQUISITE: 0, GENTLE: 1, SMOOTH: 2 },
+    ImmersiveStyle: { THIN: 1 },
+    getMaterialInfo: () => ({ state: 0 }),
+    isImmersiveMaterialSupported: () => true,
+    ImmersiveMaterial: class { constructor(options) { this.options = options; } }
+  };
+  const { createInteractiveFloatingBarStyle, shouldInvertFloatingToolbarColors } =
+    evaluateCommonJs(accessPath, () => ({ uiMaterial }));
+  const style = createInteractiveFloatingBarStyle();
+  const options = style.systemMaterial.options;
+  assert(style.barSideMargin === 0 && style.barBottomMargin === 0 && style.maskHeight === 0,
+    'the floating tab bar must leave spacing and the backdrop to the toolbar frame');
+  assert(options.style === uiMaterial.ImmersiveStyle.THIN && options.colorInvert && options.materialColor === undefined,
+    'the toolbar must leave the backdrop untinted and enable adaptive foreground contrast');
+  assert(options.applyShadow && options.interactive && options.lightEffect && options.lightEffect.color === undefined,
+    'the toolbar must use the native shadow, deformation and touch light');
+  const fields = renderer.slice(renderer.indexOf('private readonly invertToolbarColors:'),
+    renderer.indexOf('@Prop materialShadowColor:'));
+  const bindings = [...renderer.matchAll(/barStyle: this\.(\w+BarStyle),/g)].map(match => match[1]);
+  assert(fields.length > 0 && bindings.length === 4 && new Set(bindings).size === 4,
+    'each toolbar segment and the compact capsule must bind a stable style field');
+  const syncMethods = ['syncPresentation', 'isCompactProgressSettled', 'shouldSwapDisplayContent',
+    'applyPresentationMetadata', 'syncWebProtectionFeedbackCrossfade', 'shouldPresentWebProtectionFeedback']
+    .map(name => toolbarMethod(renderer, name));
+  const { BrowserBottomChromePresentationViewModel } = evaluateChromePresentationModule();
+  const model = new BrowserBottomChromePresentationViewModel();
+  for (const level of Object.values(uiMaterial.MaterialLevel)) {
+    let levelReads = 0;
+    uiMaterial.getGlobalMaterialLevel = () => { levelReads++; return level; };
+    const mounted = toolbarProbe([fields, ...syncMethods], {
+      createInteractiveFloatingBarStyle, shouldInvertFloatingToolbarColors,
+      BROWSER_BOTTOM_CHROME_PROGRESS_EPSILON: 0.001
+    });
+    const styles = bindings.map(name => mounted[name]);
+    const materials = styles.map(style => style?.systemMaterial);
+    const invert = level === uiMaterial.MaterialLevel.EXQUISITE;
+    const expectedCount = invert ? 1 : 4;
+    assert(new Set(styles).size === expectedCount && new Set(materials).size === expectedCount,
+      'share one automatic style across both rails on EXQUISITE and keep separate lower-tier plates');
+    // Simulate fresh, equivalent web presentations while the page is idle. Any new
+    // motion or display swap would call unbound animation methods and fail this probe.
+    for (const scrollPresentation of ['resting', 'compact']) {
+      const facts = {
+        ...buildChromePresentationFacts('low'), scrollPresentation,
+        webProtectionFeedback: { visible: false, displayText: '', accessibilityLabel: '' }
+      };
+      const initial = model.buildPresentation(facts);
+      Object.assign(mounted, {
+        currentPresentation: initial, targetFrame: initial.frame, compactFrame: initial.compactFrame,
+        targetScrollCompactProgress: initial.scrollCompactProgress,
+        lastDebugProtectionFeedbackVisible: initial.centerContent.webProtectionFeedback.visible,
+        lastDebugProtectionFeedbackMode: initial.mode, isAddressContextMenuEligible: () => false,
+        isSearchEngineMenuVisible: () => false, clearFocusReadyTimer() {}
+      });
+      for (let i = 0; i < 10; i++) {
+        mounted.presentation = model.buildPresentation(facts);
+        mounted.syncPresentation();
+        assert(mounted.compactFrame === initial.compactFrame && mounted.targetFrame === initial.frame &&
+          bindings.every((name, index) => mounted[name] === styles[index]),
+          'idle web updates must keep the existing toolbar geometry and native style references');
+      }
+    }
+    assert(levelReads === 1 && materials.every((material, i) =>
+      material && material === mounted[bindings[i]].systemMaterial &&
+      material.options.colorInvert === invert && material.options.materialColor === undefined &&
+      material.options.style === uiMaterial.ImmersiveStyle.THIN && material.options.applyShadow &&
+      material.options.interactive && material.options.lightEffect),
+      'all four native plates must retain system transparency and opt out of inversion only on GENTLE and SMOOTH');
+    assert(createInteractiveFloatingBarStyle().systemMaterial.options.colorInvert,
+      'other floating controls must retain automatic inversion on every tier');
+  }
+  uiMaterial.getGlobalMaterialLevel = () => { throw new Error('level unavailable'); };
+  assert(shouldInvertFloatingToolbarColors(), 'an unavailable level preserves the previous inversion policy');
+  uiMaterial.getMaterialInfo = () => ({ state: uiMaterial.MaterialState.DISABLE });
+  assert(createInteractiveFloatingBarStyle() === undefined, 'disabled material must use the blur fallback');
+  uiMaterial.getMaterialInfo = () => ({ state: 1 });
+  uiMaterial.isImmersiveMaterialSupported = () => false;
+  assert(createInteractiveFloatingBarStyle() === undefined, 'unsupported devices must use the blur fallback');
+  uiMaterial.isImmersiveMaterialSupported = () => { throw new Error('capability unavailable'); };
+  assert(createInteractiveFloatingBarStyle() === undefined, 'a failed material query must not hide the toolbar');
+
+  const bar = fs.readFileSync(path.join(path.dirname(accessPath), 'ArkUiFloatingMaterialSurface.ets'), 'utf8');
+  assert(!/\.barBackground(Color|BlurStyle|Effect)\(/.test(bar),
+    'the native floating material must not be covered with a second background');
+  const surface = renderer.slice(renderer.indexOf('struct BrowserBottomToolbarSurface'),
+    renderer.indexOf('export struct BrowserBottomChromeRenderer'));
+  assert(/if \(this.useExquisiteMaterial\)[\s\S]*ExquisiteFloatingMaterialSurface\([\s\S]*this.content\(\)[\s\S]*else if \(this.barStyle !== undefined\)[\s\S]*ArkUiFloatingMaterialSurface\(/.test(surface),
+    'the HDS experiment must replace the native plate while keeping the toolbar controls above it');
+  const runtime = fs.readFileSync(path.resolve(path.dirname(shellPagePath), '../bootstrap/BrowserAppRuntime.ets'), 'utf8');
+  assert(runtime.includes('syncBrowserMaterialPreference(sharedPreferencesRepository.getPreferences().experiments.forceExquisiteMaterial)') &&
+    runtime.includes('syncBrowserMaterialPreference(preferences.experiments.forceExquisiteMaterial)') &&
+    renderer.includes('@StorageProp(BROWSER_EXQUISITE_MATERIAL_KEY)'),
+    'initial and live preferences must reach the floating renderer through shared material state');
+  assert(renderer.includes("this.adaptiveForeground ? $r('sys.color.icon_primary')") &&
+    renderer.includes("this.adaptiveForeground ? $r('sys.color.font_primary')") &&
+    fs.readFileSync(addressPanelPath, 'utf8').includes('adaptiveForeground: true'),
+    'the floating toolbar must keep the system colors that support native inversion');
+  assert(bar.includes('Tabs({ barPosition: BarPosition.End })') && bar.includes('.barOverlap(true)') &&
+    bar.includes('.vertical(false)') && bar.includes('.barFloatingStyle(this.barStyle)') &&
+    bar.includes('.tabBar(this.buildControls)') && bar.includes('.barWidth(this.resolveBarWidth())') &&
+    renderer.includes('ArkUiFloatingMaterialSurface({') && renderer.includes('insetControls: true') &&
+    (renderer.match(/BrowserBottomToolbarSurface\(\{/g) || []).length === 4,
+    'all three segments and the compact capsule must use native floating tab bars');
+  const plates = [...renderer.matchAll(/^( +)BrowserBottomToolbarSurface\(\{([\s\S]*?)^\1\}\) \{([\s\S]*?)^\1\}\n(.*)$/gm)];
+  assert(plates.length === 4, 'expected three full-size glass plates and one compact capsule');
+  for (const [, , props, content, next] of plates) {
+    assert(props.includes('useExquisiteMaterial: this.exquisiteMaterial'),
+      'the three expanded plates and compact capsule must use the same material selection');
+    if (props.includes('this.animatedFrame.centerWidth')) {
+      assert(props.includes('interactiveContent: true') && content.includes('this.buildCenterViewport()'),
+        'the inset address row must keep its interactive native controls');
+    } else {
+      assert(!props.includes('interactiveContent: true') && /this\.build(Compact)?TapSurface\(/.test(next),
+        'outer and compact tap targets must cover the glass beyond the native TabBar insets');
+    }
+  }
+  assert(!/HdsImmersiveMaterialSurface|resolvePressedBackground|pressedTargetScale|centerBodyPressedProgress/.test(renderer),
+    'the native toolbar must not stack a second backplate or a custom press effect');
+}
+
+function checkFloatingToolbarButtonAlignment() {
+  const { BrowserBottomChromePresentationViewModel } = evaluateChromePresentationModule();
+  const model = new BrowserBottomChromePresentationViewModel();
+  const renderer = fs.readFileSync(path.join(path.dirname(addressPanelPath), 'BrowserBottomChromeRenderer.ets'), 'utf8');
+  const viewport = renderer.slice(renderer.indexOf('private buildCenterViewport()'),
+    renderer.indexOf('private buildWebProtectionConfirmation()'));
+  const flexible = viewport.includes('.layoutWeight(1)');
+  for (const scene of ['home', 'web']) {
+    for (const panelWidth of [320, 359, 360, 412, 600]) {
+      const { frame } = model.buildPresentation({ ...buildChromePresentationFacts('low'), scene, panelWidth });
+      assert(frame.centerLeadingWidth > 0 && frame.centerPrimaryWidth > 0, 'test requires menu and refresh slots');
+      // The native tab item can have a smaller content box than its floating glass.
+      for (const inset of [0, 8, 11.85, 16]) {
+        const left = inset + frame.centerHorizontalPadding;
+        const available = frame.centerWidth - 2 * left;
+        const address = flexible ? available - frame.centerLeadingWidth - frame.centerPrimaryWidth :
+          frame.centerViewportWidth;
+        const menuCenter = left + frame.centerLeadingWidth / 2;
+        const refreshCenter = left + frame.centerLeadingWidth + address + frame.centerPrimaryWidth / 2;
+        const right = frame.centerWidth - refreshCenter - frame.centerPrimaryWidth / 2;
+        assert(right >= 0 && Math.abs(frame.centerWidth - refreshCenter - menuCenter) < 0.01,
+          `${scene} ${panelWidth}vp, ${inset}vp tab inset: menu left ${left}vp, refresh right ${right}vp`);
+      }
+    }
+  }
 }
 
 function buildChromePresentationFacts(currentDetent) {
@@ -632,20 +809,13 @@ function evaluateChromePresentationModule() {
   }
   return evaluateCommonJs(chromePresentationPath, (request) => {
     if (request === './BrowserBottomAddressPanelMetrics') {
-      return {
-        BROWSER_BOTTOM_ADDRESS_PANEL_FLOATING_VERTICAL_PADDING: 10,
-        BROWSER_BOTTOM_ADDRESS_PANEL_PHONE_HEADER_HORIZONTAL_PADDING: 0,
-        BROWSER_BOTTOM_CHROME_PHONE_OUTER_SIZE: 48,
-        BROWSER_BOTTOM_CHROME_PHONE_OUTER_GAP: 4
-      };
+      return chromeMetrics;
     }
     if (request === './BrowserBottomPanelMotionTokens') {
-      return {
-        BROWSER_BOTTOM_PANEL_MIDDLE_SNAP_DURATION_MS: 220,
-        BROWSER_BOTTOM_PANEL_MOTION_DURATION_MS: 180,
-        resolveBrowserBottomPanelMiddleSnapCurve: () => ({}),
-        resolveBrowserBottomPanelMotionCurve: () => ({})
-      };
+      return evaluateCommonJs(bottomPanelMotionTokensPath, () => ({ curves: {
+        springMotion: () => ({ spring: true }),
+        cubicBezierCurve: (x1, y1, x2, y2) => ({ x1, y1, x2, y2 })
+      } }));
     }
     if (request === './BrowserBottomPanelText') {
       return {
@@ -664,7 +834,7 @@ function evaluateChromePresentationModule() {
   });
 }
 
-function checkCollapseIsAnOpacityCrossFade() {
+function checkCollapseKeepsFixedLayout() {
   const chromeModule = evaluateChromePresentationModule();
   const viewModel = new chromeModule.BrowserBottomChromePresentationViewModel();
   const resting = viewModel.buildPresentation(buildChromePresentationFacts('low'));
@@ -672,15 +842,29 @@ function checkCollapseIsAnOpacityCrossFade() {
     Object.assign(buildChromePresentationFacts('low'), { scrollPresentation: 'compact' })
   );
 
-  // The whole point of the fix: Scroll-Compact must NOT move the expanded rail, because animating
-  // its width/height/padding/radius re-laid-out the rail and re-sampled three glass materials plus
-  // three large shadows on every frame of an in-gesture collapse.
+  // Only visual transforms can change. Each TabBar keeps its original measured dimensions.
   assert(compact.frame.isEquivalent(resting.frame),
-    'Scroll-Compact must leave the expanded rail at resting geometry so the collapse animates opacity only');
+    'Scroll-Compact must leave the expanded rail at resting geometry');
   assert(compact.scrollCompactProgress === 1 && resting.scrollCompactProgress === 0,
     'Scroll-Compact must drive the capsule cross-fade through presentation-owned progress');
-  assert(compact.floatingSurfaceTranslateY === resting.floatingSurfaceTranslateY + 16,
-    'Scroll-Compact must still translate the floating surface with the collapsed capsule');
+  for (const motion of [compact.resolveMotionFrom(resting), resting.resolveMotionFrom(compact)]) {
+    const { x1, y1, x2, y2 } = motion.curve;
+    assert(motion.durationMs === 180 && 0 <= x1 && x1 <= x2 && x2 <= 1 && 0 <= y1 && y1 <= y2 && y2 <= 1,
+      'both directions of the toolbar fade must finish without spring overshoot');
+  }
+  const tools = viewModel.buildPresentation(buildChromePresentationFacts('middle'));
+  assert(tools.resolveMotionFrom(resting).curve.spring, 'opening tools must keep its existing spring motion');
+  const renderer = fs.readFileSync(path.join(path.dirname(addressPanelPath), 'BrowserBottomChromeRenderer.ets'), 'utf8');
+  const rails = renderer.slice(renderer.indexOf('Stack({ alignContent: Alignment.Top })'),
+    renderer.indexOf('private buildCompactTapSurface()'));
+  assert(rails.includes('this.buildExpandedRail()') && rails.includes('this.buildCompactRail()') &&
+    rails.includes('Stack({ alignContent: Alignment.Bottom })') && !rails.includes('.position(') &&
+    rails.includes('.translate({ y: this.scrollMorph?.compactY ?? 0 })') &&
+    renderer.includes('.translate({ y: this.scrollMorph?.expandedY ?? 0 })') &&
+    !/\.(width|height|borderRadius|padding|fontSize)\([^)]*scrollMorph/.test(renderer) &&
+    (rails.match(/\.height\(BROWSER_BOTTOM_CHROME_LAYOUT_HEIGHT\)/g) || []).length === 2 &&
+    (rails.match(/\.transition\(TransitionEffect.IDENTITY\)/g) || []).length === 2,
+    'the scroll transition must leave both native bars in a fixed layout');
 
   // The collapsed capsule is its own fixed-geometry layer, so its geometry may not vary with mode.
   for (const sameModeFacts of [buildChromePresentationFacts('low'), buildChromePresentationFacts('middle')]) {
@@ -690,9 +874,8 @@ function checkCollapseIsAnOpacityCrossFade() {
   }
   assert(compact.compactFrame.centerWidth === 96 &&
     compact.compactFrame.centerHeight === 32 &&
-    compact.compactFrame.centerRadius === 16 &&
-    compact.compactFrame.centerTranslateY === 4,
-  'the collapsed capsule must keep its refined 96x32 capsule lifted 12vp clear of the 48vp rail');
+    compact.compactFrame.centerRadius === 16,
+  'the collapsed capsule must keep its 96x32 dimensions and round ends');
   assert(compact.compactFrame.leadingOuterWidth === 0 &&
     compact.compactFrame.trailingOuterWidth === 0 &&
     compact.compactFrame.outerOpacity === 0,
@@ -850,6 +1033,220 @@ function checkUnifiedToolbarPageContract() {
   'the one complete toolbar tree must prepare only for its gesture session and stay non-interactive while hidden');
   assert(panelSource.includes('nextDetent !== previousDetent || this.panelDragHeight <= 0'),
     'same-detent preview/full release must not overwrite the current visual height with the target height');
+}
+
+function toolbarMethod(source, name) {
+  const start = source.indexOf('  private ' + name + '(');
+  const end = source.indexOf('\n  }', start);
+  assert(start >= 0 && end > start, 'missing toolbar method ' + name);
+  return source.slice(start, end + 4);
+}
+
+function toolbarProbe(methods, globals) {
+  const code = ts.transpileModule('class Probe {\n' + methods.join('\n') + '\n}\nnew Probe()', {
+    compilerOptions: { target: ts.ScriptTarget.ES2020 }
+  }).outputText;
+  return vm.runInNewContext(code, { ...chromeMetrics, ...globals });
+}
+
+function checkToolbarMorph() {
+  const { BrowserBottomChromeMorph, BrowserBottomChromePresentationViewModel } = evaluateChromePresentationModule();
+  const tokens = evaluateCommonJs(bottomPanelMotionTokensPath, () => ({
+    curves: { cubicBezierCurve: (x1, y1, x2, y2) => ({ x1, y1, x2, y2 }) }
+  }));
+  const model = new BrowserBottomChromePresentationViewModel();
+  const close = (a, b) => Math.abs(a - b) < 0.0001;
+  for (const panelWidth of [320, 360, 412, 600]) {
+    const { frame, compactFrame } = model.buildPresentation({ ...buildChromePresentationFacts('low'), panelWidth });
+    for (const target of [0, 1]) {
+      const samples = [1 - target];
+      const steps = tokens.buildBrowserBottomChromeMorphKeyframes(target, p => samples.push(p));
+      assert(steps.length === 3 && steps.reduce((sum, step) => sum + step.duration, 0) === 280,
+        'the shared motion should use three native keyframes, independent of scroll frame rate');
+      for (const { event, curve } of steps) {
+        assert(0 <= curve.y1 && curve.y1 <= curve.y2 && curve.y2 <= 1, 'avoid opacity overshoot');
+        event();
+      }
+      assert(samples.at(-1) === target, 'the final keyframe must reach the requested state');
+      for (const [i, p] of samples.entries()) {
+        assert(!i || (p - samples[i - 1]) * (target ? 1 : -1) > 0, 'motion must stay monotonic');
+        const pose = new BrowserBottomChromeMorph(frame, compactFrame, p);
+        assert(close(frame.centerWidth * pose.expandedScale.x, compactFrame.centerWidth * pose.compactScale.x) &&
+          close(frame.centerHeight * pose.expandedScale.y, compactFrame.centerHeight * pose.compactScale.y) &&
+          close(24 + pose.expandedY, 44 + pose.compactY), 'both glass rectangles must coincide');
+        for (const side of ['expanded', 'compact']) {
+          const box = pose[side + 'Scale'];
+          const label = pose[side + 'LabelScale'];
+          assert(close(box.x * label.x, box.y * label.y) && close(box.x * label.x, 1 - p / 15),
+            'the two address labels must have the same uniform visual scale at each keyframe');
+        }
+        assert(pose.expandedOpacity + pose.compactOpacity >= 1 && pose.outerOpacity === 1 - p,
+          'the center plates must overlap while the side buttons fade');
+        assert(close(pose.compactLabelOpacity, p < 0.5 ? 0 : 1),
+          'labels with different truncation should overlap only during the middle segment');
+      }
+    }
+  }
+  // Model a restore tap before the first animation finishes, then deliver the old callbacks late.
+  const renderer = fs.readFileSync(path.join(path.dirname(addressPanelPath), 'BrowserBottomChromeRenderer.ets'), 'utf8');
+  const probe = toolbarProbe(['startScrollMorph', 'invalidateActiveMotion'].map(name => toolbarMethod(renderer, name)),
+    { ...tokens, BrowserBottomChromeMorph });
+  const { frame, compactFrame } = model.buildPresentation(buildChromePresentationFacts('low'));
+  const callbacks = [];
+  const context = {
+    keyframeAnimateTo: (options, steps) => callbacks.push({ ...options, steps }),
+    animateTo: (options, apply) => { apply(); callbacks.push(options); }
+  };
+  Object.assign(probe, { targetScrollCompactProgress: 1, animatedFrame: frame, compactFrame, motionVersion: 0,
+    getUIContext: () => context, clearFocusReadyTimer: () => {} });
+  probe.startScrollMorph();
+  assert(probe.railCrossfadeActive && probe.scrollMorph.expandedScale.x === 1, 'first pose must be fully expanded');
+  probe.targetScrollCompactProgress = 0;
+  probe.startScrollMorph();
+  for (const step of callbacks[0].steps) step.event();
+  callbacks[0].onFinish();
+  assert(!callbacks[1].steps && probe.railCrossfadeActive && probe.scrollMorph.expandedScale.x === 1,
+    'reversing must target the destination directly and ignore stale keyframes and completion');
+  callbacks[1].onFinish();
+  assert(!probe.railCrossfadeActive && probe.scrollMorph === undefined && probe.animatedScrollCompactProgress === 0,
+    'restoring must clear all transforms and retire the compact rail');
+}
+
+function checkWebScrollCapsule() {
+  const { BrowserBottomChromePresentationViewModel } = evaluateChromePresentationModule();
+  const model = new BrowserBottomChromePresentationViewModel();
+  const coordinator = new scrollModule.BrowserBottomChromeScrollCoordinator();
+  const address = fs.readFileSync(addressPanelPath, 'utf8');
+  const panel = fs.readFileSync(panelPath, 'utf8');
+  const region = ['resolveFloatingHeaderInteractionHeight', 'resolveFloatingHeaderInteractionOffsetY'];
+  const controls = toolbarProbe(region.map(name => toolbarMethod(address, name)));
+  const host = toolbarProbe([...region, 'resolveFloatingHeaderSurfaceHeight', 'resolveFloatingHeaderTranslateY',
+    'shouldTranslateToolbarDrag', 'resolveFloatingHeaderScrollTranslateY', 'isFloatingInputLayout',
+    'resolveOverlayPanelTranslateY'].map(name => toolbarMethod(panel, name)));
+  Object.assign(host, { getFloatingHeaderHeight: () => 68, floatingHeaderChromeVisible: false,
+    panelDetent: 'low', motionState: { visible: true }, floatingHostResizeTranslateY: 0, isDraggingPanel: false });
+  const input = { tabId: 'web', webPageVisible: true, currentDetent: 'low', scrollBehavior: 'compact',
+    currentPresentation: 'resting', presentationChangeAllowed: true };
+  const changes = [];
+  for (let i = 0; i < 1200; i++) {
+    input.scrollOffsetY = Math.min(i, 1200 - i) * 2;
+    const next = coordinator.handleWebScrollMove(input, 1000 + i * 1000 / 120);
+    if (next.changed) changes.push(next.presentation);
+    input.currentPresentation = next.presentation;
+    if (i === 0 || next.changed) {
+      controls.liveBottomChromePresentation = model.buildPresentation({
+        ...buildChromePresentationFacts('low'), scrollPresentation: next.presentation
+      });
+      host.floatingHeaderInteractionHeight = controls.resolveFloatingHeaderInteractionHeight();
+      host.floatingHeaderInteractionOffsetY = controls.resolveFloatingHeaderInteractionOffsetY();
+    }
+    const compact = next.presentation === 'compact';
+    assert(host.resolveFloatingHeaderTranslateY() === 0 && host.resolveFloatingHeaderSurfaceHeight() === 70,
+      'web scrolling must not translate or resize the glass host, including the first frame after restore');
+    assert(host.resolveFloatingHeaderInteractionOffsetY() === (compact ? 38 : 0) &&
+      host.resolveFloatingHeaderInteractionHeight() === (compact ? 32 : 68),
+      'the capsule must keep its full original footprint from 38 to 70vp and restore the normal hit area');
+  }
+  assert(changes.join(',') === 'compact,resting', 'continuous scrolling should collapse and restore once');
+  host.floatingHeaderChromeVisible = true;
+  assert(host.resolveFloatingHeaderSurfaceHeight() === 68, 'the legacy viewer must keep its own header geometry');
+}
+
+function checkWebScrollToolbarReveal() {
+  const panel = fs.readFileSync(panelPath, 'utf8');
+  const methods = ['resolveFloatingHeaderLayoutTop', 'resolveFloatingHeaderTranslateY',
+    'resolveFloatingHeaderScrollTranslateY', 'shouldTranslateToolbarDrag', 'resolveFloatingHeaderGlobalTop',
+    'shouldLockFloatingInputGeometry',
+    'isFloatingInputLayout', 'shouldAnchorFloatingHeaderToBottom', 'resolveFixedFloatingHeaderGlobalTop',
+    'resolveFloatingPanelMotionGlobalTop', 'resolveFloatingHeaderTop', 'getFloatingTopTotalHeight',
+    'shouldShowFloatingTopContent', 'getOverlayPanelTop', 'getOverlayPanelAnchorHeight', 'getPanelHeight',
+    'getFloatingHeaderHeight', 'getOverlayLowPanelHeight', 'resolveFloatingBottomGap',
+    'resolveOverlayPanelTranslateY', 'resolveOverlayPanelHiddenTranslateY', 'shouldEnableFloatingHeaderInteraction',
+    'shouldEnableOverlayPanelHitTest', 'isPeekDetent', 'resolveFloatingHeaderPresentationOpacity',
+    'shouldHideOverlayPanel'];
+  const host = toolbarProbe(methods.map(name => toolbarMethod(panel, name)));
+  Object.assign(host, {
+    mode: 'overlay', floatingBlocksEnabled: true, floatingLayoutMode: 'stack', panelDetent: 'low',
+    floatingHeaderChromeVisible: false, floatingHeaderPresentationOpacity: 1, floatingHeaderInteractionEnabled: true,
+    isDraggingPanel: false, floatingHostResizeTranslateY: 0, getOverlayHostHeight: () => 800,
+    motionState: { visible: true, bottomInset: 0, keyboardOverlayInset: 0, floatingBottomLiftVp: 0 }
+  });
+  host.currentPanelHeight = host.getOverlayLowPanelHeight();
+  for (const lift of [0, 16]) {
+    const coordinator = new scrollModule.BrowserBottomChromeScrollCoordinator();
+    const input = { tabId: 'web', webPageVisible: true, currentDetent: 'low', scrollBehavior: 'hidden',
+      currentPresentation: 'resting', presentationChangeAllowed: true };
+    host.motionState.floatingBottomLiftVp = lift;
+    host.floatingExpandedSurfaceCoversHeader = lift > 0;
+    const anchor = 800 - host.currentPanelHeight - host.resolveFloatingBottomGap();
+    const changes = [];
+    for (const [time, scrollOffsetY] of [[1000, 0], [1100, 42], [1450, 14], [1800, 47], [2150, 8]]) {
+      const next = coordinator.handleWebScrollMove({ ...input, scrollOffsetY }, time);
+      input.currentPresentation = next.presentation;
+      if (next.changed) changes.push(next.presentation);
+      const visible = next.presentation !== 'hidden';
+      host.motionState.visible = visible;
+      const layout = host.resolveFloatingHeaderLayoutTop();
+      const visual = layout + host.resolveFloatingHeaderTranslateY();
+      assert(layout === anchor, `full hide/reveal moved native glass layout from ${anchor} to ${layout}`);
+      assert(visual === (visible ? anchor : 800) && host.shouldEnableFloatingHeaderInteraction() === visible,
+        'full hide must move the toolbar offscreen once and release its touch targets until reveal');
+      assert(host.resolveFloatingHeaderPresentationOpacity() === 1, 'scroll travel must not fade the toolbar');
+    }
+    assert(changes.join(',') === 'hidden,resting,hidden,resting', 'expected two full hide/reveal cycles');
+  }
+  host.motionState.visible = false;
+  host.floatingHeaderChromeVisible = true;
+  assert(host.resolveFloatingHeaderScrollTranslateY() === 0, 'the viewer keeps its own header and shadow together');
+  host.floatingHeaderChromeVisible = false;
+  host.floatingLayoutMode = 'input';
+  assert(host.resolveFloatingHeaderScrollTranslateY() === 0, 'keyboard positioning owns the input header');
+}
+
+function checkToolbarGlassDrag() {
+  const panel = fs.readFileSync(panelPath, 'utf8');
+  const address = fs.readFileSync(addressPanelPath, 'utf8');
+  const header = panel.slice(panel.indexOf('private buildFloatingOverlayHeaderSurface()'),
+    panel.indexOf('private buildFloatingOverlayHeaderMaterialBackground()'));
+  assert(header.includes('y: this.resolveFloatingHeaderLayoutTop()') &&
+    header.includes('.translate({ y: this.resolveFloatingHeaderTranslateY() })') &&
+    header.includes('this.shouldTranslateToolbarDrag() ? Curve.Linear') &&
+    address.includes('this.syncPanelDragHeight(frame)'),
+    'move the glass by translation without springing between finger positions');
+  const methods = ['shouldTranslateToolbarDrag', 'resolveFloatingHeaderLayoutTop',
+    'resolveFloatingHeaderScrollTranslateY', 'resolveOverlayPanelTranslateY',
+    'resolveFloatingHeaderTranslateY', 'resolveFloatingSurfaceMotionDuration'].map(name => toolbarMethod(panel, name));
+  methods.push(toolbarMethod(address, 'syncPanelDragHeight'));
+  const drag = toolbarProbe(methods, { WEB_BOTTOM_DRAG_EXPANDED_CONTENT_REVEAL_THRESHOLD: 2 });
+  Object.assign(drag, {
+    isDraggingPanel: true, panelDetent: 'low', floatingHeaderChromeVisible: false, motionState: { visible: true },
+    floatingHostResizeTranslateY: 3,
+    activeChromeGestureSource: 'center-capsule', shouldUseThreeBlockBottomChrome: () => true,
+    isFloatingInputLayout: () => false, isAddressInputPresentationActive: () => false,
+    shouldRenderLegacyFloatingActionSurface: () => false, resolveLowPanelDragHeight: () => 68,
+    resolveFixedFloatingHeaderGlobalTop: () => 700, resolveFloatingHeaderGlobalTop: () => 700 - drag.travel,
+    getPanelAnimationDuration: () => 180
+  });
+  for (const density of [1, 2.75, 3]) {
+    drag.getUIContext = () => ({ vp2px: n => n * density, px2vp: n => n / density });
+    drag.syncPanelDragHeight({ phase: 'start', panelHeight: 68 });
+    let changes = 0;
+    for (let step = 0; step <= 600; step++) {
+      drag.travel = Math.min(step, 600 - step) / 3;
+      const previous = drag.panelDragHeight;
+      drag.syncPanelDragHeight({ phase: 'update', panelHeight: 68 + drag.travel });
+      if (previous !== drag.panelDragHeight) changes++;
+      const y = drag.resolveFloatingHeaderLayoutTop() + drag.resolveFloatingHeaderTranslateY();
+      assert(drag.resolveFloatingHeaderLayoutTop() === 700 && drag.resolveFloatingSurfaceMotionDuration() === 0 &&
+        Math.abs(y - (703 - drag.travel)) * density <= 0.500001,
+        'a slow drag must retain the same layout and follow the finger within half a pixel');
+    }
+    assert(changes === 2, 'the address panel should only react when crossing the reveal threshold');
+  }
+  drag.travel = 41;
+  drag.isDraggingPanel = false;
+  assert(drag.resolveFloatingHeaderLayoutTop() === 659 && drag.resolveFloatingHeaderTranslateY() === 3 &&
+    drag.resolveFloatingSurfaceMotionDuration() === 180, 'release must restore the settling animation');
 }
 
 function checkToolbarGestureFrameContract() {
@@ -1027,12 +1424,19 @@ const checks = [
   checkRawAdapterAndOwnerSeam,
   checkCollapsedOverlayPanOwnership,
   checkHiddenFloatingHeaderHitTesting,
+  checkHomeSettingsButton,
+  checkFloatingToolbarMaterial,
+  checkFloatingToolbarButtonAlignment,
   checkHomeHeightAfterFullscreenRotation,
   checkFixedSearchAnchorAndStableGeometry,
-  checkCollapseIsAnOpacityCrossFade,
+  checkCollapseKeepsFixedLayout,
+  checkToolbarMorph,
   checkExpansionHintContract,
   checkToolbarResponsiveGridContract,
   checkUnifiedToolbarPageContract,
+  checkWebScrollCapsule,
+  checkWebScrollToolbarReveal,
+  checkToolbarGlassDrag,
   checkToolbarGestureFrameContract,
   checkRoutedToolbarBackdropContract,
   checkExpandedSearchPageBackgroundContract

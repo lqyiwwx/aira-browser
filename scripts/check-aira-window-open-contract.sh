@@ -21,6 +21,7 @@ ACTIVE_TAB_RUNTIME_RESTORE_COORDINATOR="${SOURCE_ROOT}/services/web/BrowserActiv
 WEB_COMPONENT_CONTROLLER="${SOURCE_ROOT}/core/web/BrowserWebComponentController.ets"
 WEB_PAGE_CONTROLLER="${SOURCE_ROOT}/core/web/BrowserWebPageController.ets"
 WINDOW_OPEN_APP="${SOURCE_ROOT}/core/browser/BrowserWindowOpenApplicationCoordinator.ets"
+POPUP_PERMISSIONS="${SOURCE_ROOT}/core/browser/BrowserPopupPermissionCoordinator.ets"
 APP_URL_OPEN="${SOURCE_ROOT}/core/browser/BrowserAppUrlOpenCoordinator.ets"
 MAIN_BACK="${SOURCE_ROOT}/core/browser/BrowserMainBackCoordinator.ets"
 TAB_CLOSE="${SOURCE_ROOT}/core/browser/BrowserTabCloseCoordinator.ets"
@@ -254,6 +255,26 @@ require_order_after "${WINDOW_OPEN_APP}" \
   'this.windowOpenCoordinator.rejectImmediateEvent(event);' \
   'return;' \
   'must reject matched popup events through the existing event owner and stop the handoff.'
+require_file "${POPUP_PERMISSIONS}"
+require_order "${WINDOW_OPEN_APP}" \
+  'host.shouldBlockAdPopup?.(tabId, event.targetUrl)' \
+  'host.popupPermissions?.ruleForRequest(' \
+  'must check subscription rules before consuming a one-time popup grant.'
+require_order_after "${WINDOW_OPEN_APP}" \
+  "if (plan.type === 'blocked_popup')" \
+  'this.windowOpenCoordinator.rejectImmediateEvent(event);' \
+  'host.popupPermissions?.didBlock(' \
+  'must answer ArkWeb before presenting any user decision on a blocked popup.'
+forbid_regex "${POPUP_PERMISSIONS}" \
+  'OnWindowNewEvent|setWebController|WebviewController|\.loadUrl\(|\.runJavaScript\(' \
+  'must never hold or replay a native popup event or recreate an opener with script.'
+require_order "${WINDOW_OPEN_APP}" \
+  'host.setTabSequence(transition.tabSequence)' \
+  'await previewPromise' \
+  'must reserve distinct child ids before concurrent previews can yield.'
+forbid_regex "${WINDOW_OPEN_APP}" \
+  'host\.setTabs\(transition\.tabs\)' \
+  'must not overwrite newer tab edits with a pre-preview snapshot.'
 
 require_literal "${FIXED_SLOTS}" \
   '.visibility(this.isActiveSlotVisible(tab.id) ? Visibility.Visible : Visibility.Hidden)' \
@@ -366,8 +387,18 @@ require_literal "${HTTPS_FIRST_NAVIGATION_SERVICE}" \
   'must compare presentation aliases by their unchanged base host.'
 require_order "${WEB_PAGE_CONTROLLER}" \
   'host.prepareHistoryNavigation(' \
-  'direction === '\''back'\'' ? this.componentController.backward(host) : this.componentController.forward(host);' \
-  'must prepare the target history-entry identity before native Back/Forward.'
+  'this.componentController.backward(host, targetPreview)' \
+  'must prepare the target history-entry identity before native Back.'
+require_order "${WEB_PAGE_CONTROLLER}" \
+  'host.prepareHistoryNavigation(' \
+  'this.componentController.forward(host);' \
+  'must prepare the forward entry identity before native Forward.'
+require_literal "${WEB_COMPONENT_CONTROLLER}" \
+  'controller.backOrForward(step);' \
+  'must traverse native history when a repeated Back skips a redirecting entry.'
+require_literal "${WEB_LOAD_RUNTIME}" \
+  'this.dependencies.resolveLifecycleApplication().onExplicitUrlOpen(result.tabId);' \
+  'must distinguish an explicit address or bookmark revisit from an automatic redirect after Back.'
 require_literal "${WEB_LOAD_RUNTIME}" \
   'resolveUserAgentRuntimeService().prepareHistoryNavigation(' \
   'must forward native history preparation to the sole identity owner.'
@@ -699,7 +730,7 @@ require_literal "${SHELL_PAGE}" \
   'must bind the existing Browsing Identity runtime owner to active Shell profile refreshes.'
 require_order "${ENTRY_ABILITY}" \
   'sharedBrowserUserAgentHostPolicyService.reconcileApplicationUserAgentForPresentation(' \
-  'BrowserShellPresentationRefreshSignal.publish();' \
+  'BrowserShellPresentationRefreshSignal.publish(refreshReason);' \
   'must publish the Shell refresh only after the active Shell UA family is observable to Web runtime policy.'
 require_literal "${UA_HOST_POLICY_SERVICE}" \
   'sharedBrowserUserAgentHostPolicyCatalog.resolveMandatoryCompatibility(' \
@@ -775,9 +806,15 @@ forbid_regex "${HOSTED_WEB_NODE}" \
 require_literal "${WEB_VIEWPORT_SURFACE_HOST}" \
   ".height(this.presentation.fillParentHeight ? '100%' : Math.max(1, this.presentation.hostHeightPx))" \
   'must inherit both parent axes in Large-Screen and video-takeover layout instead of mixing current parent width with full-root/stale numeric height.'
+require_literal_count "${SHELL_PAGE}" \
+  'this.webViewportPresentation = BrowserWebViewportCoordinator.resolvePresentationUpdate({' 1 \
+  'must publish Web layout from one synchronous presentation owner.'
 require_literal "${SHELL_PAGE}" \
-  'this.webViewportVisualTopInset = targetTopInsetPx;' \
-  'must settle the visual top inset synchronously in the history-navigation layout pass.'
+  'next: this.resolveWebViewportPresentationState()' \
+  'must settle the current frame synchronously in the history-navigation layout pass.'
+forbid_regex "${SHELL_PAGE}" \
+  'webViewportVisualTopInset|splitAddressBarCollapsedByImmersion' \
+  'must not cache a second copy of Web visual geometry or the address-row scroll state.'
 forbid_regex "${SHELL_PAGE}" \
   'animateTo\(\{ duration: 180, curve: Curve\.EaseOut \}, \(\) => \{' \
   'must not animate the BrowserShell visual top inset while ArkWeb restores native history.'
@@ -966,3 +1003,4 @@ fi
 
 echo 'Window-open/BFCache static contract passed.'
 node "${SCRIPT_DIR}/check-aira-top-immersion-motion.cjs"
+node "${SCRIPT_DIR}/check-aira-fold-web-continuity.cjs"

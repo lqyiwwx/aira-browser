@@ -1,4 +1,5 @@
 import { SettingsCenterDestination } from './SettingsCenterViewModel';
+import { canUpgradeToExquisiteMaterial } from '../theme/BrowserMaterialPolicy';
 import { AIRA_DISTRIBUTION_CAPABILITY_OWNER } from '../../common/config/AiraDistributionCapabilityOwner';
 
 export type SettingsSearchTargetKind = 'root' | 'row' | 'subpage';
@@ -9,6 +10,7 @@ export type SettingsDestinationPanelKind =
   'app_icon' |
   'theme_palette' |
   'tablet_interface_mode' |
+  'cache_cleanup' |
   'tracking_protection' |
   'cookie_management' |
   'external_navigation' |
@@ -154,12 +156,12 @@ const ACCOUNT_TARGETS: SettingsDestinationCatalogTarget[] = [
     'aira_pro',
     'aira_pro',
     'aira_pro',
-    '捐赠Pro',
+    'Kitapp One',
     '账号与同步',
     'root',
     '',
     '',
-    ['Pro', '会员'],
+    ['Pro', '会员', '捐赠Pro', 'Donate Pro', '全家桶', '会员中心'],
     ['支持 Aira', '会员权益', '增强能力'],
     true,
     true,
@@ -464,6 +466,9 @@ const ADVANCED_TARGETS: SettingsDestinationCatalogTarget[] = [
     '高级 / 实验室 / 页面手势', 'row', 'force_enable_web_zoom', '', ['强制网页缩放']),
   target('smart_grip_tabs_actions', 'experiments', 'experiments', '智感握姿',
     '高级 / 实验室 / 页面手势', 'row', 'smart_grip_tabs_actions', '', ['握姿']),
+  target('force_exquisite_material', 'experiments', 'experiments', '最高档沉浸光感',
+    '高级 / 实验室 / 沉浸光感', 'row', 'force_exquisite_material', '',
+    ['精美档', '玻璃', '最高档光感', 'Highest-quality immersive lighting'], ['Exquisite', 'glass']),
   target('web_video_takeover', 'experiments', 'experiments', '网页视频接管',
     '高级 / 实验室 / 媒体增强', 'row', 'web_video_takeover', '', ['视频接管']),
   target('novel_mode', 'experiments', 'experiments', '小说模式',
@@ -482,6 +487,8 @@ const ADVANCED_TARGETS: SettingsDestinationCatalogTarget[] = [
   target('local_backup', 'advanced_settings', 'advanced_settings', '本地备份', '高级 / 高级设置',
     'subpage', '', 'local_backup', ['导入', '导出'],
     ['书签', '历史记录', '常用设置', '用户脚本', '脚本数据']),
+  target('cache_cleanup', 'advanced_settings', 'advanced_settings', '清理缓存', '高级 / 高级设置',
+    'subpage', '', 'cache_cleanup', ['缓存清理'], ['空间占用', '阅读配图']),
   target('retention_runtime_policy', 'advanced_settings', 'advanced_settings', '后台标签页资源管理',
     '高级 / 高级设置 / 标签页运行策略', 'row', 'retention_runtime_policy', '', ['后台标签页'], ['资源管理']),
   target('app_service_mode', 'advanced_settings', 'advanced_settings', '应用服务模式',
@@ -559,6 +566,9 @@ const SETTINGS_DESTINATION_CATALOG_TARGETS: SettingsDestinationCatalogTarget[] =
   .concat(WEB_FEATURE_TARGETS)
   .concat(ADVANCED_TARGETS)
   .filter((item: SettingsDestinationCatalogTarget): boolean => {
+    if (item.id === 'force_exquisite_material' && !canUpgradeToExquisiteMaterial()) {
+      return false;
+    }
     if (AIRA_DISTRIBUTION_CAPABILITY_OWNER.isOfficial()) {
       return COMMUNITY_ONLY_SETTINGS_TARGET_IDS.indexOf(item.id) < 0;
     }
@@ -566,6 +576,7 @@ const SETTINGS_DESTINATION_CATALOG_TARGETS: SettingsDestinationCatalogTarget[] =
   });
 
 const SETTINGS_DESTINATION_SUBPAGE_DESCRIPTORS: SettingsDestinationSubpageDescriptor[] = [
+  new SettingsDestinationSubpageDescriptor('cache_cleanup', 'cache_cleanup', 'advanced_settings', 'cache_cleanup'),
   new SettingsDestinationSubpageDescriptor('local_backup', 'local_backup', 'advanced_settings', 'local_backup'),
   new SettingsDestinationSubpageDescriptor(
     'keyboard_shortcuts', 'keyboard_shortcuts', 'general', 'keyboard_shortcuts'

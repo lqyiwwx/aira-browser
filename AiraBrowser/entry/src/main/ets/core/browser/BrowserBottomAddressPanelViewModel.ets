@@ -1,3 +1,4 @@
+import { AIRA_MEDIA_DISCOVERY_ENABLED } from '../../common/config/BuildVariantFlags';
 import { AppChromeIconTone } from '../resources/AppIconResources';
 import { AiraRenderableIconId } from '../resources/GeneratedAiraIconCatalog';
 import {
@@ -560,6 +561,15 @@ export class BrowserBottomAddressPanelViewModel {
         enabled: true,
         disabledMessage: '',
         selected: input.appProxyActive === true
+      },
+      {
+        id: 'exitBrowser',
+        title: resolveBrowserBottomAddressPanelActionTitle('exitBrowser'),
+        trailingText: resolveBrowserBottomAddressPanelActionTrailingText('exitBrowser'),
+        icon: $r('sys.symbol.xmark_circle_fill'),
+        airaIconId: resolveBrowserBottomAddressPanelActionAiraIconId('exitBrowser'),
+        enabled: true,
+        disabledMessage: ''
       }
     ];
     return filterBrowserBottomAddressPanelActionsHiddenByVisiblePrimary(
@@ -631,7 +641,9 @@ export class BrowserBottomAddressPanelViewModel {
     input: BrowserBottomAddressPanelBuildInput,
     actions: BrowserBottomAddressPanelAction[]
   ): BrowserBottomAddressPanelAction[] {
-    return actions.map((action: BrowserBottomAddressPanelAction): BrowserBottomAddressPanelAction => {
+    const available = AIRA_MEDIA_DISCOVERY_ENABLED ? actions :
+      actions.filter((action: BrowserBottomAddressPanelAction) => action.id !== 'video');
+    return available.map((action: BrowserBottomAddressPanelAction): BrowserBottomAddressPanelAction => {
       const enablement: BrowserBottomPanelActionEnablement = resolveBrowserBottomPanelActionEnablement(
         input.actionEnablement,
         action.id,

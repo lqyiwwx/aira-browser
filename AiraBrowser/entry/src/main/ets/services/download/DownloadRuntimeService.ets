@@ -16,6 +16,7 @@ import {
 import {
   DownloadQueryGroup,
   DownloadTaskBoundary,
+  canShowDownloadInFolder,
   matchesDownloadTaskBoundary
 } from '../../domain/download/DownloadTypes';
 import {
@@ -37,6 +38,7 @@ import {
   DownloadV2TaskChangeKind
 } from '../downloadv2/DownloadV2Service';
 import { DownloadV2Prompt } from '../../features/downloadv2/DownloadV2CaptureTypes';
+import { resolveDownloadV2ExportState } from '../../domain/downloadv2/DownloadV2ExportState';
 import {
   canContinueDownloadV2TaskFromPersistedData,
   DownloadV2TaskEntity
@@ -143,7 +145,7 @@ interface WebDownloadStartContext {
 
 const WEB_DOWNLOAD_START_MATCH_WINDOW_MS: number = 10000;
 const WEB_DOWNLOAD_START_CONTEXT_LIMIT: number = 8;
-export type DownloadTaskFollowupAction = 'open_file' | 'open_location';
+export type DownloadTaskFollowupAction = 'open_file' | 'open_location' | 'share_file';
 
 export class DownloadRuntimeService {
   private downloadBridge: PlatformDownloadAdapter;
@@ -353,33 +355,60 @@ export class DownloadRuntimeService {
   }
 
   openFileForBoundary(guid: string, boundary: DownloadTaskBoundary): Promise<boolean> {
-    if (!this.canExecuteTaskAction(guid, boundary, 'open_file')) {
-      return Promise.resolve(false);
-    }
-    const v2Task = this.resolveV2FollowupTask(guid, boundary, 'open_file');
-    if (v2Task !== undefined) {
-      return this.downloadFollowupService.openFile(v2Task)
-        .then((result: DownloadFollowupExecutionResult) => {
-          this.emitFollowupResult(result.success, result.userMessage);
-          return result.success;
-        });
-    }
-    return Promise.resolve(false);
+    return this.executeFileFollowupForBoundary(guid, boundary, 'open_file');
   }
 
   openLocationForBoundary(guid: string, boundary: DownloadTaskBoundary): Promise<boolean> {
-    if (!this.canExecuteTaskAction(guid, boundary, 'open_location')) {
-      return Promise.resolve(false);
+    return this.executeFileFollowupForBoundary(guid, boundary, 'open_location');
+  }
+
+  shareFileForBoundary(guid: string, boundary: DownloadTaskBoundary): Promise<boolean> {
+    return this.executeFileFollowupForBoundary(guid, boundary, 'share_file');
+  }
+
+  async shareFilesForBoundary(
+    guids: string[],
+    boundary: DownloadTaskBoundary,
+    isCurrent: () => boolean
+  ): Promise<DownloadFollowupExecutionResult> {
+    if (guids.length === 0 || !this.downloadPolicyService.canReadSessionTasks(boundary)) {
+      return { success: false };
     }
-    const v2Task = this.resolveV2FollowupTask(guid, boundary, 'open_location');
-    if (v2Task !== undefined) {
-      return this.downloadFollowupService.openLocation(v2Task)
-        .then((result: DownloadFollowupExecutionResult) => {
-          this.emitFollowupResult(result.success, result.userMessage);
-          return result.success;
-        });
+    const tasks: DownloadFollowupTask[] = [];
+    for (const guid of guids) {
+      const task = this.resolveV2FollowupTask(guid, boundary, 'share_file');
+      if (task === undefined) {
+        return { success: false, userMessage: resolveAppResourceText($r('app.string.download_share_unavailable')) };
+      }
+      tasks.push(task);
     }
-    return Promise.resolve(false);
+    return this.downloadFollowupService.shareFiles(tasks, isCurrent);
+  }
+
+  private async executeFileFollowupForBoundary(
+    guid: string, boundary: DownloadTaskBoundary, action: DownloadTaskFollowupAction
+  ): Promise<boolean> {
+    if (!this.downloadPolicyService.canReadSessionTasks(boundary)) {
+      return false;
+    }
+    const task = this.resolveV2FollowupTask(guid, boundary, action);
+    if (task === undefined) {
+      return false;
+    }
+    let result: DownloadFollowupExecutionResult;
+    switch (action) {
+      case 'open_file':
+        result = await this.downloadFollowupService.openFile(task);
+        break;
+      case 'open_location':
+        result = await this.downloadFollowupService.openLocation(task);
+        break;
+      case 'share_file':
+        result = await this.downloadFollowupService.shareFile(task);
+        break;
+    }
+    this.emitFollowupResult(result.success, result.userMessage);
+    return result.success;
   }
 
   saveTaskToSystemDownloadsForBoundary(guid: string, boundary: DownloadTaskBoundary): Promise<boolean> {
@@ -477,7 +506,7 @@ export class DownloadRuntimeService {
     if (!cleanupPolicy.shouldClearSessionRecordsOnWindowClose) {
       return 0;
     }
-    const removedCount = this.removeV2TasksForBoundary({
+    const removedCount = this.removePrivateSessionTasksForBoundary({
       windowId: boundary.windowId,
       profileId: boundary.profileId,
       privacyMode: boundary.privacyMode,
@@ -496,7 +525,8 @@ export class DownloadRuntimeService {
     }
     const downloadV2Task = this.downloadV2Service.findTask(guid);
     if (downloadV2Task !== undefined) {
-      if (!this.matchesTaskBoundary(downloadV2Task, normalizedBoundary)) {
+      if (resolveDownloadV2ExportState(downloadV2Task) === 'saving' ||
+        !this.matchesTaskBoundary(downloadV2Task, normalizedBoundary)) {
         return false;
       }
       const removed = this.downloadV2Service.removeTaskRecord(guid) === true;
@@ -521,6 +551,7 @@ export class DownloadRuntimeService {
     }
     const downloadV2Task = this.downloadV2Service.findTask(guid);
     if (downloadV2Task === undefined || downloadV2Task.status !== 'completed' ||
+      resolveDownloadV2ExportState(downloadV2Task) === 'saving' ||
       !this.matchesTaskBoundary(downloadV2Task, normalizedBoundary)) {
       return {
         recordRemoved: false,
@@ -1126,14 +1157,14 @@ export class DownloadRuntimeService {
     });
   }
 
-  private removeV2TasksForBoundary(boundary: DownloadTaskBoundary): number {
+  private removePrivateSessionTasksForBoundary(boundary: DownloadTaskBoundary): number {
     const normalizedBoundary = this.normalizeBoundary(boundary);
     let removedCount = 0;
     this.downloadV2Service.listTasks().forEach((task: DownloadV2TaskEntity) => {
       if (!this.matchesTaskBoundary(task, normalizedBoundary)) {
         return;
       }
-      if (this.downloadV2Service.removeTaskRecord(task.guid)) {
+      if (this.downloadV2Service.removeTaskRecord(task.guid, true)) {
         removedCount += 1;
       }
     });
@@ -1224,6 +1255,14 @@ export class DownloadRuntimeService {
   }
 
   private resolveAllowedActionsForV2Task(task: DownloadV2TaskEntity): DownloadV2ManagementAction[] {
+    // A stale menu or multi-selection must not race the copy and its local cleanup.
+    if (resolveDownloadV2ExportState(task) === 'saving') {
+      return [];
+    }
+    if (task.status === 'completed' && (task.persistence.finalFileUri?.trim().length ?? 0) <= 0 &&
+      (task.persistence.tempFilePath?.trim().length ?? 0) <= 0) {
+      return ['remove_record'];
+    }
     let supportedActions: DownloadV2ManagementAction[] = [];
     getDownloadV2ActionPermissionSet(task.status).allowedActions.forEach((action: DownloadV2Action) => {
       if (action !== 'confirm' && action !== 'start') {
@@ -1256,6 +1295,9 @@ export class DownloadRuntimeService {
     if (task.status === 'completed' && !this.canSaveV2TaskToSystemDownloads(task)) {
       supportedActions = supportedActions.filter((action: DownloadV2ManagementAction) => action !== 'save_to_system');
     }
+    if (task.status === 'completed' && !canShowDownloadInFolder(task.persistence.finalFileUri)) {
+      supportedActions = supportedActions.filter((action: DownloadV2ManagementAction) => action !== 'open_location');
+    }
     if (task.status === 'failed' && task.persistence.downloadDriver === 'arkweb' &&
       task.failure.code === 'context_lost' && !task.failure.retriable) {
       supportedActions = supportedActions.filter((action: DownloadV2ManagementAction) =>
@@ -1265,7 +1307,7 @@ export class DownloadRuntimeService {
   }
 
   private canSaveV2TaskToSystemDownloads(task: DownloadV2TaskEntity): boolean {
-    if (task.status !== 'completed') {
+    if (task.status !== 'completed' || task.persistence.exportState === 'local_only') {
       return false;
     }
     if ((task.persistence.finalFileUri?.trim().length ?? 0) > 0) {

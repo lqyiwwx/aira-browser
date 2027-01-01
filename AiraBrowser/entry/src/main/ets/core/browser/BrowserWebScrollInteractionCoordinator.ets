@@ -88,8 +88,9 @@ export class BrowserWebScrollInteractionCoordinator {
   private readonly dependencies: BrowserWebScrollInteractionDependencies;
   private readonly shell: BrowserWebScrollInteractionShell;
   private readonly config: BrowserWebScrollInteractionConfig;
+  private gestureTabId: string = '';
   private touchActive: boolean = false;
-  private touchMoveObserved: boolean = false;
+  private reachedTopDuringGesture: boolean = false;
   private recentTouchUntilAt: number = 0;
   private recentScrollGestureUntilAt: number = 0;
   private programmaticScrollSuppressedUntilAt: number = 0;
@@ -105,6 +106,7 @@ export class BrowserWebScrollInteractionCoordinator {
   private settleTimer: number = -1;
   private pendingSettleTabId: string = '';
   private continuationScrollCheckpointTimer: number = -1;
+  private continuationScrollDueAt: number = 0;
   private pendingContinuationScrollTabId: string = '';
   private pendingContinuationScrollY: number = 0;
   private scrollBehavior: BrowserBottomToolbarScrollBehavior = 'compact';
@@ -127,12 +129,13 @@ export class BrowserWebScrollInteractionCoordinator {
     if (!this.shouldHandleActiveWebTab(tabId, facts)) {
       return;
     }
+    this.adoptGestureTab(tabId);
     const scrollY = this.normalizeScrollY(scrollOffsetY);
-    const probePreviousY = this.lastScrollY;
+    const previousY = this.lastScrollY;
     this.scheduleContinuationScrollCheckpoint(tabId, scrollY);
     this.adoptBottomChromeScrollSource(`global:${tabId}`, tabId, scrollY);
-    const viewportCorrection = this.consumeViewportScrollCorrection(tabId, scrollY - this.lastScrollY);
-    const interaction = this.resolveScrollInteraction(this.lastScrollY, scrollY);
+    const viewportCorrection = this.consumeViewportScrollCorrection(tabId, scrollY - previousY);
+    const interaction = this.resolveScrollInteraction(previousY, scrollY);
     this.lastScrollY = scrollY;
     this.lastBottomChromeScrollY = scrollY;
     if (viewportCorrection) {
@@ -143,7 +146,7 @@ export class BrowserWebScrollInteractionCoordinator {
     }
     if (interaction.kind !== 'user') {
       AiraScrollOscProbe.markSignal(
-        `global:${tabId}`, scrollY, scrollY - probePreviousY, 'skip_' + interaction.reason, interaction.reason
+        `global:${tabId}`, scrollY, scrollY - previousY, 'skip_' + interaction.reason, interaction.reason
       );
       this.dependencies.bottomChromeScrollCoordinator.reset(tabId, scrollY);
       this.dependencies.topImmersionSessionCoordinator.resetScrollBaseline(tabId, scrollY);
@@ -153,19 +156,32 @@ export class BrowserWebScrollInteractionCoordinator {
       }
       return;
     }
+    // Once a fling reaches the top, its rebound is not a new downward gesture. A finger still
+    // on the page can reverse direction, and a fresh touch starts a new fling.
+    const track = interaction.presentationChangeAllowed && (interaction.touchActive || !this.reachedTopDuringGesture);
+    if (track && scrollY !== previousY) {
+      this.reachedTopDuringGesture = scrollY === 0;
+    }
     const decision = this.dependencies.bottomChromeScrollCoordinator.handleWebScrollMove(
-      this.buildBottomChromeInput(facts, tabId, scrollY, interaction.presentationChangeAllowed)
+      this.buildBottomChromeInput(facts, tabId, scrollY, track)
     );
     AiraScrollOscProbe.markSignal(
-      `global:${tabId}`, scrollY, scrollY - probePreviousY, decision.reason, interaction.reason
+      `global:${tabId}`, scrollY, scrollY - previousY, decision.reason, interaction.reason
     );
-    this.queueSplitAddressBarScrollNote(true);
+    // A large offset can be a restored position or a scroll anchor correction. Keep the
+    // fallback for scrolling services, but require the same gesture as the bottom toolbar
+    // before either top row may hide or reveal.
+    this.queueSplitAddressBarScrollNote(track);
     this.shell.applyBottomChromeDecision(decision);
-    this.dependencies.topImmersionSessionCoordinator.handleScroll(
-      tabId,
-      scrollY,
-      decision.changed && decision.reason === 'scroll_reveal'
-    );
+    if (track) {
+      this.dependencies.topImmersionSessionCoordinator.handleScroll(
+        tabId,
+        scrollY,
+        decision.changed && decision.reason === 'scroll_reveal'
+      );
+    } else {
+      this.dependencies.topImmersionSessionCoordinator.resetScrollBaseline(tabId, scrollY);
+    }
     this.activatePerformanceForMove();
     this.applySmoothModeForScroll(facts, tabId);
   }
@@ -181,20 +197,23 @@ export class BrowserWebScrollInteractionCoordinator {
         this.buildBottomChromeInput(facts, tabId, this.lastBottomChromeScrollY, false)
       ));
     }
-    // Top immersion resizes ordinary pages too. Layout feedback must not be
-    // classified as a new gesture just because bottom avoidance is disabled.
+    // hostHeightPx already excludes the bottom row. A change in that reserve belongs to the
+    // chrome transition, whereas an actual window resize invalidates the old scroll range.
     if (previous.fillParentHeight || next.fillParentHeight ||
-      previous.hostHeightPx !== next.hostHeightPx) {
+      previous.hostHeightPx + previous.reservedBottomInsetPx !== next.hostHeightPx + next.reservedBottomInsetPx) {
       this.clearViewportScrollCorrection();
       return;
     }
     const heightDelta = next.contentHeightPx - previous.contentHeightPx;
     if (heightDelta === 0) return;
+    // The two rows can update in consecutive layout passes before ArkWeb reports a single
+    // scroll correction. Only carry the unused amount from changes in the same direction.
+    const now = Date.now();
+    const continuing = this.viewportCorrectionTabId === tabId && now <= this.viewportCorrectionUntilAt &&
+      this.viewportCorrectionRemainingPx * heightDelta < 0;
     this.viewportCorrectionTabId = tabId;
-    // A taller viewport can clamp scrollY backwards at the document end. A
-    // shrinking viewport can move it forwards through scroll anchoring.
-    this.viewportCorrectionRemainingPx = -heightDelta;
-    this.viewportCorrectionUntilAt = Date.now() + VIEWPORT_SCROLL_CORRECTION_WINDOW_MS;
+    this.viewportCorrectionRemainingPx = (continuing ? this.viewportCorrectionRemainingPx : 0) - heightDelta;
+    this.viewportCorrectionUntilAt = now + VIEWPORT_SCROLL_CORRECTION_WINDOW_MS;
   }
 
   private consumeViewportScrollCorrection(tabId: string, delta: number): boolean {
@@ -246,6 +265,7 @@ export class BrowserWebScrollInteractionCoordinator {
     if (!this.shouldHandleActiveWebTab(tabId, facts)) {
       return;
     }
+    this.adoptGestureTab(tabId);
     const scrollY = this.normalizeScrollY(signal.scrollTop);
     const sourceId = `local:${tabId}:${signal.sourceId}`;
     if (this.bottomChromeScrollSourceId !== sourceId) {
@@ -280,11 +300,9 @@ export class BrowserWebScrollInteractionCoordinator {
     }
   }
 
-  handleTouch(tabId: string, phase: BrowserWebScrollTouchPhase): void {
-    const facts = this.shell.resolveFacts();
-    if (!this.shouldHandleActiveWebTab(tabId, facts)) {
-      return;
-    }
+  // The shell admits touches only for the visible active tab. Move needs no chrome snapshot.
+  private handleTouch(tabId: string, phase: BrowserWebScrollTouchPhase): void {
+    this.adoptGestureTab(tabId);
     if (phase === 'down') {
       this.clearViewportScrollCorrection();
       this.dependencies.recentActionManager.recordClick(Date.now());
@@ -306,6 +324,8 @@ export class BrowserWebScrollInteractionCoordinator {
 
   resetForNavigation(tabId: string, scrollOffsetY: number = 0): void {
     this.clearViewportScrollCorrection();
+    // A pending callback from the old document must not override the restored offset.
+    this.flushContinuationScrollCheckpoint();
     const scrollY = this.normalizeScrollY(scrollOffsetY);
     sharedBrowserContinuationCoordinator.updateActiveTabScroll(tabId, scrollY);
     this.cancelPendingSettle();
@@ -337,10 +357,6 @@ export class BrowserWebScrollInteractionCoordinator {
     const facts = this.shell.resolveFacts();
     this.flushContinuationScrollCheckpoint();
     this.cancelPendingSettle();
-    this.touchActive = false;
-    this.touchMoveObserved = false;
-    this.recentTouchUntilAt = 0;
-    this.recentScrollGestureUntilAt = 0;
     this.suppressProgrammaticScroll();
     this.dependencies.bottomChromeScrollCoordinator.reset(facts.activeTabId, this.lastBottomChromeScrollY);
     this.dependencies.topImmersionSessionCoordinator.resetScrollBaseline(facts.activeTabId, this.lastScrollY);
@@ -374,6 +390,7 @@ export class BrowserWebScrollInteractionCoordinator {
   }
 
   suppressProgrammaticScroll(now: number = Date.now()): void {
+    this.clearGesture();
     const normalizedNow = Math.max(0, Math.floor(now));
     this.programmaticScrollSuppressedUntilAt = Math.max(
       this.programmaticScrollSuppressedUntilAt,
@@ -405,6 +422,14 @@ export class BrowserWebScrollInteractionCoordinator {
 
   getLastScrollY(): number {
     return this.lastScrollY;
+  }
+
+  // Document updates should outlast a sampled fling, without waiting for the
+  // much longer quiet window used for background maintenance.
+  getDocumentUpdateDelayMs(): number {
+    const now = Date.now();
+    const settledAt = this.scrollPerformanceState.lastActivatedAt + this.config.moveQuietRefreshMs + 180;
+    return Math.max(0, Math.min(this.scrollPerformanceState.activeUntil, settledAt) - now);
   }
 
   getQuietDelayMs(baseDelayMs: number): number {
@@ -475,24 +500,28 @@ export class BrowserWebScrollInteractionCoordinator {
   }
 
   private scheduleContinuationScrollCheckpoint(tabId: string, scrollY: number): void {
-    const normalizedScrollY = this.normalizeScrollY(scrollY);
-    // Re-arming for an unchanged checkpoint cannot change the value that gets flushed, so keep the
-    // timer already in flight. This avoids clearTimeout/setTimeout churn on every scroll event of
-    // content-heavy pages, which repeat identical offsets while the gesture is held.
-    if (this.continuationScrollCheckpointTimer >= 0 &&
-      this.pendingContinuationScrollTabId === tabId &&
-      this.pendingContinuationScrollY === normalizedScrollY) {
+    if (this.pendingContinuationScrollTabId === tabId && this.pendingContinuationScrollY === scrollY) {
       return;
     }
     this.pendingContinuationScrollTabId = tabId;
-    this.pendingContinuationScrollY = normalizedScrollY;
-    if (this.continuationScrollCheckpointTimer >= 0) {
-      clearTimeout(this.continuationScrollCheckpointTimer);
+    this.pendingContinuationScrollY = scrollY;
+    this.continuationScrollDueAt = Date.now() + CONTINUATION_SCROLL_CHECKPOINT_DELAY_MS;
+    if (this.continuationScrollCheckpointTimer < 0) {
+      this.armContinuationScrollCheckpoint(CONTINUATION_SCROLL_CHECKPOINT_DELAY_MS);
     }
+  }
+
+  // Keep trailing-edge semantics without cancelling a native timer on every frame.
+  private armContinuationScrollCheckpoint(delayMs: number): void {
     this.continuationScrollCheckpointTimer = setTimeout(() => {
       this.continuationScrollCheckpointTimer = -1;
+      const remainingMs = this.continuationScrollDueAt - Date.now();
+      if (remainingMs > 0 && remainingMs <= CONTINUATION_SCROLL_CHECKPOINT_DELAY_MS) {
+        this.armContinuationScrollCheckpoint(remainingMs);
+        return;
+      }
       this.flushContinuationScrollCheckpoint();
-    }, CONTINUATION_SCROLL_CHECKPOINT_DELAY_MS);
+    }, delayMs);
   }
 
   private flushContinuationScrollCheckpoint(): void {
@@ -535,27 +564,38 @@ export class BrowserWebScrollInteractionCoordinator {
     );
   }
 
+  private adoptGestureTab(tabId: string): void {
+    if (this.gestureTabId !== tabId) {
+      this.clearGesture();
+      this.gestureTabId = tabId;
+    }
+  }
+
+  private clearGesture(): void {
+    this.touchActive = false;
+    this.reachedTopDuringGesture = false;
+    this.recentTouchUntilAt = 0;
+    this.recentScrollGestureUntilAt = 0;
+  }
+
   private recordTouchPhase(phase: BrowserWebScrollTouchPhase, now: number): boolean {
     const normalizedNow = Math.max(0, Math.floor(now));
     if (phase === 'down') {
-      this.touchActive = false;
-      this.touchMoveObserved = false;
+      this.clearGesture();
       this.recentTouchUntilAt = normalizedNow + this.config.recentTouchGraceMs;
-      this.recentScrollGestureUntilAt = 0;
       this.programmaticScrollSuppressedUntilAt = 0;
       return false;
     }
     if (phase === 'move') {
       this.touchActive = true;
-      this.touchMoveObserved = true;
       this.recentTouchUntilAt = normalizedNow + this.config.recentTouchGraceMs;
       this.recentScrollGestureUntilAt = normalizedNow + this.config.recentTouchGraceMs;
       this.programmaticScrollSuppressedUntilAt = 0;
       return false;
     }
-    const shouldSettle = this.touchActive;
+    const shouldSettle = phase === 'up' && this.touchActive;
     this.touchActive = false;
-    if (this.touchMoveObserved) {
+    if (shouldSettle) {
       const settleGraceMs = Math.floor(this.config.recentTouchGraceMs / 2);
       this.recentTouchUntilAt = normalizedNow + settleGraceMs;
       this.recentScrollGestureUntilAt = normalizedNow + settleGraceMs;
@@ -563,7 +603,6 @@ export class BrowserWebScrollInteractionCoordinator {
       this.recentTouchUntilAt = 0;
       this.recentScrollGestureUntilAt = 0;
     }
-    this.touchMoveObserved = false;
     return shouldSettle;
   }
 

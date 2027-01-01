@@ -575,6 +575,12 @@ export class BrowserWindowRuntime {
     return BrowserWindowRuntime.foregroundWindowIds.length > 0;
   }
 
+  static hasPrivateTabsOutside(windowId: string): boolean {
+    const current = BrowserWindowRuntime.resolveWindowId(windowId);
+    return BrowserWindowRuntime.registeredWindowIds.some((id: string): boolean =>
+      id !== current && BrowserWindowRuntime.windowSessions[id]?.hasPrivateTabs() === true);
+  }
+
   static getActiveWindowId(): string {
     return BrowserWindowRuntime.activeWindowId;
   }
@@ -689,6 +695,21 @@ export class BrowserWindowRuntime {
       BrowserWindowRuntime.writeWindowId(storage, normalized);
     }
     return normalized;
+  }
+
+  static listRetainedTabIds(): string[] {
+    const retained = new Set<string>();
+    Object.keys(BrowserWindowRuntime.windowTabSummaries).forEach((key: string) => {
+      const summary = BrowserWindowRuntime.windowTabSummaries[key];
+      if (summary.activeTabId.length > 0) {
+        retained.add(summary.activeTabId);
+      }
+      summary.tabIds.forEach((id: string) => { retained.add(id); });
+    });
+    Object.keys(BrowserWindowRuntime.pendingTabWindowMoves).forEach((id: string) => {
+      retained.add(BrowserWindowRuntime.pendingTabWindowMoves[id].request.tab.id);
+    });
+    return Array.from(retained);
   }
 
   static updateWindowTabSummary(windowId: string, activeTabId: string, tabIds: string[]): void {

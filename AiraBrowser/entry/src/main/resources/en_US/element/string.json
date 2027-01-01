@@ -1,6 +1,42 @@
 {
   "string": [
     {
+      "name": "settings_native_web_check",
+      "value": "Weibo in ArkWeb"
+    },
+    {
+      "name": "settings_native_web_help",
+      "value": "This view shares cookies with regular tabs and skips Aira page enhancements and ad filtering. Open Weibo or paste a public post link. Link parameters will be removed."
+    },
+    {
+      "name": "settings_native_web_blocked",
+      "value": "Only Weibo and Sina HTTPS pages are supported. Check site permissions."
+    },
+    {
+      "name": "settings_native_web_post",
+      "value": "Public Weibo post URL (optional)"
+    },
+    {
+      "name": "settings_native_web_open_post",
+      "value": "Open post"
+    },
+    {
+      "name": "settings_http_trace_export",
+      "value": "Export network diagnostics"
+    },
+    {
+      "name": "settings_http_trace_empty",
+      "value": "No network diagnostics available to export"
+    },
+    {
+      "name": "settings_http_trace_saved",
+      "value": "Network diagnostics saved"
+    },
+    {
+      "name": "settings_http_trace_failed",
+      "value": "Couldn’t save network diagnostics"
+    },
+    {
       "name": "settings_privacy_web_audio",
       "value": "Webpage audio"
     },
@@ -174,11 +210,35 @@
     },
     {
       "name": "settings_web_apps_limit_note",
-      "value": "HarmonyOS desktop shortcuts allow at most 2 web apps. This is a system limit, not an Aira limit."
+      "value": "The number of web shortcuts you can add to the home screen varies by device and system version."
     },
     {
-      "name": "settings_web_apps_display",
-      "value": "Display"
+      "name": "settings_web_apps_startup",
+      "value": "Startup"
+    },
+    {
+      "name": "settings_web_app_launch_url",
+      "value": "Launch URL"
+    },
+    {
+      "name": "settings_web_app_url_edit",
+      "value": "Edit launch URL"
+    },
+    {
+      "name": "settings_web_app_url_restore",
+      "value": "Restore URL"
+    },
+    {
+      "name": "settings_web_app_url_hint",
+      "value": "Takes effect the next time you open the app from the home screen."
+    },
+    {
+      "name": "settings_web_app_url_site",
+      "value": "Site permissions for %1$s will apply."
+    },
+    {
+      "name": "settings_web_app_url_invalid",
+      "value": "Enter a valid HTTP or HTTPS URL."
     },
     {
       "name": "settings_web_apps_fullscreen",
@@ -1742,7 +1802,7 @@
     },
     {
       "name": "settings_pro_donate_title",
-      "value": "Donate Pro"
+      "value": "Kitapp One"
     },
     {
       "name": "settings_pro_donate_intro_title",
@@ -2558,11 +2618,11 @@
     },
     {
       "name": "settings_sync_change_to_huawei_cross_device",
-      "value": "This will change to Huawei Cloud Space. Bookmark and history syncing with your computer will turn off, so they can no longer sync on the computer. Existing data will not be deleted. Continue?"
+      "value": "Switch to Huawei Cloud Space? Enabled bookmarks and history will continue syncing across devices with the same Huawei ID. Sync with computers will stop."
     },
     {
       "name": "settings_sync_change_to_webdav_cross_device",
-      "value": "This will change to WebDAV sync. Bookmark and history syncing with your computer will turn off, so they can no longer sync on the computer. Existing data will not be deleted. Continue?"
+      "value": "Switch to WebDAV? Bookmark sync will stay on if enabled. History sync and sync with computers will stop. Existing data will be kept."
     },
     {
       "name": "settings_sync_change_to_self_host",
@@ -2990,11 +3050,7 @@
     },
     {
       "name": "settings_sync_bookmark_fail_huawei_remote_commit",
-      "value": "Bookmark sync did not finish (source: Huawei Cloud Space; stage: Uploading the snapshot; code: %1$s). The bookmarks did not finish uploading. Local bookmarks and the pending sync state were kept."
-    },
-    {
-      "name": "settings_sync_bookmark_fail_huawei_remote_commit_raw",
-      "value": "Bookmark sync did not finish (source: Huawei Cloud Space; stage: Uploading the snapshot; code: %1$s). %2$s"
+      "value": "We couldn’t confirm that Huawei Cloud Space saved your bookmarks. Try again later. If it keeps failing, copy the error details for support."
     },
     {
       "name": "settings_sync_bookmark_fail_huawei_remote_confirm",
@@ -3317,6 +3373,22 @@
       "value": "Finish setting up the sync method first."
     },
     {
+      "name": "settings_sync_self_host_cleanup_pending",
+      "value": "Disconnected. History sync status has not been updated yet. Reopen sync settings to check it."
+    },
+    {
+      "name": "settings_sync_self_host_switch_instance",
+      "value": "Another personal server is active. Disconnect it before pairing with a different server."
+    },
+    {
+      "name": "settings_sync_switch_stale",
+      "value": "Your sync method has changed. Please confirm your selection again."
+    },
+    {
+      "name": "settings_sync_switch_status_pending",
+      "value": "Sync method changed. Reopen sync settings to check the status."
+    },
+    {
       "name": "settings_sync_provider_already_using",
       "value": "This device is already using this sync method."
     },
@@ -3363,6 +3435,22 @@
     {
       "name": "settings_sync_history_huawei_incremental",
       "value": "History finished an incremental Huawei Cloud sync."
+    },
+    {
+      "name": "settings_sync_history_huawei_deferred",
+      "value": "Available history synced. Aira will check again for missing data from an older snapshot."
+    },
+    {
+      "name": "settings_sync_history_huawei_missing",
+      "value": "A Huawei Cloud history snapshot is incomplete. Aira saved your progress and will retry automatically."
+    },
+    {
+      "name": "settings_sync_history_huawei_waiting",
+      "value": "Some Huawei Cloud history data is still missing. Aira paused repeated downloads and will retry automatically."
+    },
+    {
+      "name": "settings_sync_history_huawei_unconfirmed",
+      "value": "An older Huawei Cloud snapshot is incomplete. Aira paused importing history that may have been deleted."
     },
     {
       "name": "settings_sync_history_webdav_unsupported",
@@ -4790,7 +4878,139 @@
     },
     {
       "name": "settings_sync_fail_huawei_denied",
-      "value": "Huawei Cloud Space structured sync rejected this request. Confirm that you are signed in to a Huawei account, system Cloud Space sync is on, the cloud container and record types are deployed, and cloud storage has space."
+      "value": "Huawei Cloud Space denied the sync request. Check your Huawei account and Aira’s Cloud Space permissions."
+    },
+    {
+      "name": "settings_sync_fail_huawei_unavailable",
+      "value": "Huawei Cloud Space is unavailable (progress code 3). Try again later. If the issue persists, check your Huawei account and the sync settings for Aira in Cloud Space."
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_pending",
+      "value": "We couldn’t verify that all your bookmarks are in Huawei Cloud Space. Try again later."
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_changed",
+      "value": "Cloud bookmarks have changed. Sync again to get the latest version."
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_progress_network",
+      "value": "A network problem interrupted bookmark sync. Check your connection and try again."
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_busy",
+      "value": "Another device is syncing with Huawei Cloud Space. Try again when it finishes."
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_limit",
+      "value": "Your bookmarks exceed the Huawei Cloud Space size or record limit. Copy the error details for support."
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_quota",
+      "value": "Huawei Cloud Space doesn’t have enough storage for your bookmarks. Free up space and try again."
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_policy",
+      "value": "Your network settings block Huawei Cloud Space sync. Switch networks or adjust your settings and try again."
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_timeout",
+      "value": "Huawei Cloud Space took too long to confirm bookmark sync. Stay connected and try again later."
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_unsupported",
+      "value": "This configuration doesn’t support Huawei Cloud Space bookmark sync. Check for system and Aira updates."
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_native",
+      "value": "Huawei Cloud Space couldn’t finish syncing bookmarks. Try again later. If it keeps failing, copy the error details for support."
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_prepare",
+      "value": "This device couldn’t prepare your bookmarks for upload. Try again. If it keeps failing, copy the error details for support."
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_denied",
+      "value": "Huawei Cloud Space denied bookmark sync. Check your HUAWEI ID and Aira’s access to Cloud Space."
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_waiting",
+      "value": "We couldn’t read your cloud bookmarks yet. To protect them, nothing was uploaded. Try again later."
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_check_blocks",
+      "value": "We couldn’t verify all the uploaded bookmarks, so the cloud version wasn’t updated. Try again later."
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_check_head",
+      "value": "We couldn’t confirm that Huawei Cloud Space has the latest bookmark version. Try again later."
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_title",
+      "value": "Bookmark sync incomplete"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_retained",
+      "value": "Your bookmarks and pending changes are saved on this device."
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_details",
+      "value": "Error details"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_hide",
+      "value": "Hide details"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_diagnostic",
+      "value": "Huawei Cloud Space · %1$s\nError code %2$s"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_progress",
+      "value": "Progress code %1$s"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_read",
+      "value": "Read cloud bookmarks"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_prepare",
+      "value": "Prepare local bookmarks"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_blocks",
+      "value": "Upload bookmarks"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_verify",
+      "value": "Verify uploaded data"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_save",
+      "value": "Save bookmark version"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_head",
+      "value": "Update bookmark version"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_version",
+      "value": "Check bookmark version"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_complete",
+      "value": "Verify bookmark integrity"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_write",
+      "value": "Save cloud bookmarks"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_sync",
+      "value": "Sync bookmarks"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_unavailable",
+      "value": "Huawei Cloud Space is temporarily unavailable. Try again later. If it keeps failing, check your HUAWEI ID and Aira’s sync settings in Cloud Space."
     },
     {
       "name": "settings_sync_fail_cloud_denied",
@@ -4854,7 +5074,7 @@
     },
     {
       "name": "settings_web_app_install_title",
-      "value": "Install web page"
+      "value": "Install web app"
     },
     {
       "name": "settings_web_app_install_change_icon",
@@ -4882,7 +5102,7 @@
     },
     {
       "name": "settings_web_app_install_confirm",
-      "value": "Install"
+      "value": "Add to home screen"
     },
     {
       "name": "settings_web_app_install_cancel",
@@ -4934,7 +5154,11 @@
     },
     {
       "name": "settings_desktop_shortcut_limit",
-      "value": "HarmonyOS allows at most 2 web apps."
+      "value": "Aira has reached the system limit. Remove an Aira shortcut from the home screen and try again."
+    },
+    {
+      "name": "settings_desktop_shortcut_limit_count",
+      "value": "Aira has reached the limit of %1$d home screen shortcuts. Remove one and try again."
     },
     {
       "name": "settings_desktop_shortcut_cancelled",
@@ -6885,16 +7109,28 @@
       "value": "Close media sniffer"
     },
     {
+      "name": "media_resource_deep_scan",
+      "value": "Deep scan"
+    },
+    {
+      "name": "media_deep_scan_unavailable",
+      "value": "Deep scan is unavailable on this page."
+    },
+    {
+      "name": "media_resource_scanning",
+      "value": "Scanning"
+    },
+    {
       "name": "media_resource_scanning_title",
       "value": "Scanning page resources"
     },
     {
       "name": "media_resource_scanning_message",
-      "value": "Captured network resources show first; hidden page links are added when the scan finishes."
+      "value": "Videos and other resources will appear in separate tabs."
     },
     {
       "name": "media_resource_empty_message",
-      "value": "Some sites encrypt, defer, or hide their real resource addresses."
+      "value": "Try playing the video or loading more content, then tap “Deep scan”."
     },
     {
       "name": "media_resource_empty_video",
@@ -7737,6 +7973,10 @@
       "value": "missing_controller · Web controller unavailable"
     },
     {
+      "name": "user_script_reason_execution_cooldown",
+      "value": "No response after repeated attempts. The script will retry on a new page after a short pause."
+    },
+    {
       "name": "user_script_reason_grant_denied",
       "value": "grant-denied · the script was not granted that GM capability"
     },
@@ -8141,6 +8381,106 @@
       "value": "Import from file"
     },
     {
+      "name": "user_script_edit_code",
+      "value": "Edit code"
+    },
+    {
+      "name": "user_script_edit_review",
+      "value": "Review changes"
+    },
+    {
+      "name": "user_script_edit_preview",
+      "value": "Review changes"
+    },
+    {
+      "name": "user_script_edit_update_note",
+      "value": "Saving keeps your script data and enabled state. Installing a script update later will overwrite your local changes."
+    },
+    {
+      "name": "user_script_edit_saving",
+      "value": "Saving…"
+    },
+    {
+      "name": "user_script_edit_saved",
+      "value": "Code saved. Reload the page to apply your changes."
+    },
+    {
+      "name": "user_script_edit_identity_conflict",
+      "value": "These changes conflict with another installed script. Check the name and namespace."
+    },
+    {
+      "name": "user_script_edit_stale",
+      "value": "This script was changed or deleted. Reopen the editor."
+    },
+    {
+      "name": "user_script_edit_discard_title",
+      "value": "Discard changes?"
+    },
+    {
+      "name": "user_script_edit_discard_message",
+      "value": "You’ll lose your unsaved code if you leave."
+    },
+    {
+      "name": "user_script_edit_continue",
+      "value": "Keep editing"
+    },
+    {
+      "name": "user_script_edit_discard",
+      "value": "Discard"
+    },
+    {
+      "name": "user_script_code_search",
+      "value": "Find in code"
+    },
+    {
+      "name": "user_script_code_not_found",
+      "value": "No matches found"
+    },
+    {
+      "name": "user_script_code_previous",
+      "value": "Previous section"
+    },
+    {
+      "name": "user_script_code_next",
+      "value": "Next section"
+    },
+    {
+      "name": "user_script_code_previous_match",
+      "value": "Find previous"
+    },
+    {
+      "name": "user_script_code_goto",
+      "value": "Go to line"
+    },
+    {
+      "name": "user_script_code_line_range",
+      "value": "Line number (1–%1$d)"
+    },
+    {
+      "name": "user_script_code_position",
+      "value": "Ln %1$d, Col %2$d"
+    },
+    {
+      "name": "user_script_code_total_lines",
+      "value": "%1$d lines"
+    },
+    {
+      "name": "user_script_code_wrap",
+      "value": "Wrap"
+    },
+    {
+      "name": "user_script_code_highlight",
+      "value": "Highlight"
+    },
+    {
+      "name": "user_script_code_unsaved",
+      "value": "Unsaved"
+    },
+    {
+      "name": "user_script_code_next_match",
+      "value": "Find next"
+    },
+    {
       "name": "user_script_edit_source",
       "value": "Edit or paste source"
     },
@@ -8499,6 +8839,34 @@
     {
       "name": "settings_site_capability_clipboard",
       "value": "Clipboard"
+    },
+    {
+      "name": "settings_site_capability_popup",
+      "value": "Pop-ups and redirects"
+    },
+    {
+      "name": "settings_site_popup_rule_ask",
+      "value": "Block and notify"
+    },
+    {
+      "name": "settings_site_popup_rule_allow",
+      "value": "Always allow"
+    },
+    {
+      "name": "settings_site_popup_rule_block",
+      "value": "Always block"
+    },
+    {
+      "name": "settings_site_popup_desc_ask",
+      "value": "By default, block automatic pop-ups and ask if you want to open them."
+    },
+    {
+      "name": "settings_site_popup_desc_allow",
+      "value": "Allow this site to open new windows automatically."
+    },
+    {
+      "name": "settings_site_popup_desc_block",
+      "value": "Block automatic pop-ups from this site without asking. Links you tap will still open."
     },
     {
       "name": "settings_site_capability_sensor",
@@ -8877,6 +9245,14 @@
       "value": "Closing this site clears its storage, cookies, cache, history and recently closed records."
     },
     {
+      "name": "settings_site_customization_disable_force_dark",
+      "value": "Disable forced dark mode for this site"
+    },
+    {
+      "name": "settings_site_customization_save_failed",
+      "value": "Could not save site settings. Try again."
+    },
+    {
       "name": "settings_site_customization_display_compat",
       "value": "Display and compatibility"
     },
@@ -8979,6 +9355,10 @@
     {
       "name": "web_page_share_qr_unavailable",
       "value": "Couldn’t generate a QR code. You can still copy the link or use system share."
+    },
+    {
+      "name": "web_page_share_auto_copied",
+      "value": "Link copied automatically"
     },
     {
       "name": "web_page_share_no_url",
@@ -9191,6 +9571,14 @@
     {
       "name": "bottom_panel_action_settings_subtitle",
       "value": "Preferences"
+    },
+    {
+      "name": "bottom_panel_action_exit_browser",
+      "value": "Exit Browser"
+    },
+    {
+      "name": "bottom_panel_exit_browser_failed",
+      "value": "Couldn’t close the browser. Try again."
     },
     {
       "name": "bottom_panel_action_app_proxy_settings",
@@ -9451,6 +9839,10 @@
     {
       "name": "bottom_panel_release_settings",
       "value": "Release to open settings"
+    },
+    {
+      "name": "bottom_panel_release_exit_browser",
+      "value": "Release to exit the browser"
     },
     {
       "name": "bottom_panel_release_app_proxy_settings",
@@ -11957,6 +12349,26 @@
       "value": "Connect and pair"
     },
     {
+      "name": "settings_sync_self_host_instance_changed",
+      "value": "The server at this address has changed"
+    },
+    {
+      "name": "settings_sync_self_host_replace_confirm",
+      "value": "Previous instance: %1$s\nNew instance: %2$s\n\nContinue only if you rebuilt this server. Pairing will stop sync with the previous instance and keep your local data. You’ll need to turn sync back on for the new instance."
+    },
+    {
+      "name": "settings_sync_self_host_pairing_changed",
+      "value": "The pairing details changed. Check the server address and try pairing again."
+    },
+    {
+      "name": "settings_sync_self_host_replaced",
+      "value": "Paired with the new instance. To start syncing, return to Sync settings and select Self-hosting."
+    },
+    {
+      "name": "settings_sync_self_host_replaced_cleanup_pending",
+      "value": "Paired with the new instance. History sync status hasn’t updated yet. Reopen Sync settings and check it before turning sync back on."
+    },
+    {
       "name": "settings_sync_self_host_pair_again",
       "value": "Pair again"
     },
@@ -12011,6 +12423,78 @@
     {
       "name": "settings_sync_self_host_done",
       "value": "Done"
+    },
+    {
+      "name": "settings_sync_self_host_error_credential_missing",
+      "value": "The self-hosted device credential is empty. Pair again."
+    },
+    {
+      "name": "settings_sync_self_host_error_url_invalid",
+      "value": "Enter the complete HTTP or HTTPS address of the self-hosted server."
+    },
+    {
+      "name": "settings_sync_self_host_error_url_credentials",
+      "value": "The self-hosted server address cannot include a username or password."
+    },
+    {
+      "name": "settings_sync_self_host_error_incompatible",
+      "value": "This address is not a compatible Aira self-hosted server, or its protocol version is not supported yet."
+    },
+    {
+      "name": "settings_sync_self_host_error_pairing_input",
+      "value": "Enter the pairing code and make sure this device has a usable identifier."
+    },
+    {
+      "name": "settings_sync_self_host_error_pairing_incomplete",
+      "value": "The self-hosted server did not return a complete device credential."
+    },
+    {
+      "name": "settings_sync_self_host_error_not_connected",
+      "value": "Connect to the self-hosted server first."
+    },
+    {
+      "name": "settings_sync_self_host_error_not_paired",
+      "value": "Finish discovering and pairing with the self-hosted server first."
+    },
+    {
+      "name": "settings_sync_self_host_error_response_unreadable",
+      "value": "The self-hosted server returned an unreadable response (HTTP %1$d)."
+    },
+    {
+      "name": "settings_sync_self_host_error_http_not_found",
+      "value": "Path %1$s was not found (HTTP 404). Check the server address and whether the reverse proxy forwards this path."
+    },
+    {
+      "name": "settings_sync_self_host_error_http_detail",
+      "value": "HTTP %1$d (%2$s): %3$s"
+    },
+    {
+      "name": "settings_sync_self_host_error_redirect_response",
+      "value": "The redirect ended at a page without readable sync data (final HTTP %1$d). Check for a proxy sign-in page or enter the final sync service address."
+    },
+    {
+      "name": "settings_sync_self_host_error_redirect_limit",
+      "value": "The server redirected too many times. Check the reverse proxy rules or enter the final sync service address."
+    },
+    {
+      "name": "settings_sync_self_host_error_http_forbidden",
+      "value": "Access denied (HTTP 403). Check the access rules on the reverse proxy, CDN, or firewall."
+    },
+    {
+      "name": "settings_sync_self_host_error_http_too_large",
+      "value": "The request is too large (HTTP 413). Raise the reverse proxy or CDN request-body limit to at least 12 MiB."
+    },
+    {
+      "name": "settings_sync_self_host_error_http_redirect",
+      "value": "This address redirects (HTTP %1$d). Enter the final https:// address."
+    },
+    {
+      "name": "settings_sync_self_host_error_http_server",
+      "value": "The server could not complete the request (HTTP %1$d). Check that the sync service is running and the reverse proxy is configured correctly."
+    },
+    {
+      "name": "settings_sync_self_host_error_http_failed",
+      "value": "Request to the self-hosted server failed (HTTP %1$d)."
     },
     {
       "name": "novel_content_comic",
@@ -12855,6 +13339,14 @@
     {
       "name": "toolbar_settings_behavior_footer_dock",
       "value": "When you scroll down, you can keep the search dock or hide the search box and bottom navigation together."
+    },
+    {
+      "name": "toolbar_settings_page_color",
+      "value": "Match page color"
+    },
+    {
+      "name": "toolbar_settings_page_color_footer",
+      "value": "In light mode, the toolbar matches the top of the page. Text and icons adjust for contrast."
     },
     {
       "name": "toolbar_settings_top_immersion_section",
@@ -13882,7 +14374,7 @@
     },
     {
       "name": "user_script_dep_require_unsupported",
-      "value": "Ignored an unsupported @require: %1$s"
+      "value": "Unsupported @require URL: %1$s"
     },
     {
       "name": "user_script_dep_require_failed",
@@ -13890,7 +14382,7 @@
     },
     {
       "name": "user_script_dep_require_limit",
-      "value": "More than %1$s @require entries. Later dependencies were ignored."
+      "value": "Scripts support at most %1$s @require entries."
     },
     {
       "name": "user_script_dep_resource_unsupported",
@@ -14241,6 +14733,138 @@
       "value": "Switch to %1$s"
     },
     {
+      "name": "settings_cache_cleanup_title",
+      "value": "Clear cache"
+    },
+    {
+      "name": "settings_cache_cleanup_composition",
+      "value": "Cache breakdown"
+    },
+    {
+      "name": "settings_cache_cleanup_measured",
+      "value": "Measured cache"
+    },
+    {
+      "name": "settings_cache_cleanup_reader",
+      "value": "Reader images"
+    },
+    {
+      "name": "settings_cache_cleanup_actions",
+      "value": "Temporary images"
+    },
+    {
+      "name": "settings_cache_cleanup_system",
+      "value": "System total"
+    },
+    {
+      "name": "settings_cache_cleanup_engine",
+      "value": "Web"
+    },
+    {
+      "name": "settings_cache_cleanup_app",
+      "value": "Aira"
+    },
+    {
+      "name": "settings_cache_cleanup_other",
+      "value": "Other"
+    },
+    {
+      "name": "settings_cache_cleanup_included",
+      "value": "Includes %1$s of web resources"
+    },
+    {
+      "name": "settings_cache_cleanup_previews",
+      "value": "Tab previews"
+    },
+    {
+      "name": "settings_cache_cleanup_snapshots",
+      "value": "Tab recovery files"
+    },
+    {
+      "name": "settings_cache_cleanup_icons",
+      "value": "Site icons"
+    },
+    {
+      "name": "settings_cache_cleanup_platform_images",
+      "value": "System image cache"
+    },
+    {
+      "name": "settings_cache_cleanup_unclassified",
+      "value": "Unclassified cache"
+    },
+    {
+      "name": "settings_cache_cleanup_scope",
+      "value": "The total comes from the system. Category sizes are estimates. Files in use, tab recovery data and some system-managed caches are kept."
+    },
+    {
+      "name": "settings_cache_cleanup_complete",
+      "value": "Cleared eligible files. System totals may take a moment to update."
+    },
+    {
+      "name": "settings_cache_cleanup_comparison",
+      "value": "Before %1$s · Now %2$s"
+    },
+    {
+      "name": "settings_cache_cleanup_web_unavailable",
+      "value": "Web cache was skipped to protect sign-ins. Open a site in a regular tab and try again."
+    },
+    {
+      "name": "settings_cache_cleanup_details",
+      "value": "Cache details"
+    },
+    {
+      "name": "settings_cache_cleanup_web",
+      "value": "Web engine cache"
+    },
+    {
+      "name": "settings_cache_cleanup_web_unknown",
+      "value": "Size unknown · Clearable"
+    },
+    {
+      "name": "settings_cache_cleanup_protected",
+      "value": "Bookmarks, history, sign-ins, downloads, and offline pages are kept."
+    },
+    {
+      "name": "settings_cache_cleanup_in_use",
+      "value": "%1$s is in use and will be removed after use."
+    },
+    {
+      "name": "settings_cache_cleanup_loading",
+      "value": "Measuring…"
+    },
+    {
+      "name": "settings_cache_cleanup_measure_error",
+      "value": "Couldn’t measure the cache"
+    },
+    {
+      "name": "settings_cache_cleanup_cleaning",
+      "value": "Clearing…"
+    },
+    {
+      "name": "settings_cache_cleanup_done",
+      "value": "Cleared"
+    },
+    {
+      "name": "settings_cache_cleanup_released",
+      "value": "Web cache cleared. Freed %1$s of image cache."
+    },
+    {
+      "name": "settings_cache_cleanup_web_done",
+      "value": "Web cache cleared."
+    },
+    {
+      "name": "settings_cache_cleanup_failed",
+      "value": "Some cache could not be cleared. Try again."
+    },
+    {
+      "name": "settings_cache_cleanup_private",
+      "value": "Open settings in regular browsing to manage the app cache."
+    },
+    {
+      "name": "settings_cache_cleanup_refresh",
+      "value": "Measure again"
+    },
+    {
       "name": "settings_privacy_protection_title",
       "value": "Privacy protection"
     },
@@ -14426,7 +15050,7 @@
     },
     {
       "name": "settings_privacy_protection_clear_dialog_message",
-      "value": "The time range applies to history and recently closed tabs; cookies, cache, and site storage are cleared entirely through the system Web capability."
+      "value": "The time range applies to history and recently closed tabs. Selecting cookies, cache, or site storage clears that category for all time."
     },
     {
       "name": "settings_privacy_protection_time_range",
@@ -14502,7 +15126,7 @@
     },
     {
       "name": "settings_privacy_protection_item_cache_summary",
-      "value": "Web resource cache"
+      "value": "Web resources, reader images, and temporary image files used for sharing"
     },
     {
       "name": "settings_privacy_protection_item_site_storage",
@@ -14766,11 +15390,11 @@
     },
     {
       "name": "settings_privacy_protection_https_first",
-      "value": "Always prefer HTTPS"
+      "value": "Strict HTTPS mode"
     },
     {
       "name": "settings_privacy_protection_https_first_footer",
-      "value": "Prefer secure connections and fall back to HTTP when a site doesn't support them."
+      "value": "When off, HTTP links open as written. When on, Aira tries HTTPS first for public sites and asks before the first fallback to HTTP. Local network addresses always keep their original protocol."
     },
     {
       "name": "settings_privacy_protection_safe_browsing",
@@ -15361,6 +15985,26 @@
       "value": "Pull to refresh reloads the current page when you pull down at the top of a normal web page. Force web zoom ignores the zoom limits in a page's viewport when the system supports it. Smart grip recognizes the holding hand when the system supports it to make one-handed layout easier."
     },
     {
+      "name": "settings_experiments_immersive_lighting",
+      "value": "Immersive lighting"
+    },
+    {
+      "name": "settings_experiments_exquisite",
+      "value": "Highest-quality immersive lighting"
+    },
+    {
+      "name": "settings_experiments_exquisite_footer",
+      "value": "Request the Exquisite level of immersive lighting on supported screens. This may use more battery and make your device warmer. Turn this off to follow the system setting."
+    },
+    {
+      "name": "settings_experiments_toast_exquisite_on",
+      "value": "Highest-quality immersive lighting requested"
+    },
+    {
+      "name": "settings_experiments_toast_exquisite_off",
+      "value": "Immersive lighting now follows the system"
+    },
+    {
       "name": "settings_experiments_video_section",
       "value": "Video takeover"
     },
@@ -15573,6 +16217,10 @@
       "value": "Enter the server address."
     },
     {
+      "name": "settings_app_proxy_validation_socks_credentials",
+      "value": "Enter both a username and a password for SOCKS5, up to 255 UTF-8 bytes each. Leave both blank for a proxy without authentication."
+    },
+    {
       "name": "settings_app_proxy_validation_port",
       "value": "The port must be between 1 and 65535."
     },
@@ -15754,7 +16402,7 @@
     },
     {
       "name": "settings_catalog_aira_pro",
-      "value": "Donate Pro"
+      "value": "Kitapp One"
     },
     {
       "name": "settings_catalog_baidu",
@@ -18281,10 +18929,6 @@
       "value": "New user gift"
     },
     {
-      "name": "browser_ui_private_home_watermark_001",
-      "value": "Currently in private mode"
-    },
-    {
       "name": "browser_element_inspection_session_coordinator_001",
       "value": "HTML cannot be empty."
     },
@@ -20217,6 +20861,30 @@
       "value": "Completion time unknown"
     },
     {
+      "name": "download_action_share_file",
+      "value": "Share file"
+    },
+    {
+      "name": "download_share_limit",
+      "value": "You can share up to %1$d files at once."
+    },
+    {
+      "name": "download_share_unreadable",
+      "value": "Can’t read “%1$s”. Deselect it and try again."
+    },
+    {
+      "name": "download_share_batch_failed",
+      "value": "Couldn’t share the selected files. Try sharing fewer files at once."
+    },
+    {
+      "name": "download_share_unavailable",
+      "value": "Some downloads are unfinished or have been removed. Select files again."
+    },
+    {
+      "name": "download_share_failed",
+      "value": "Couldn't share this file."
+    },
+    {
       "name": "download_action_save_system",
       "value": "Save to system downloads"
     },
@@ -20257,6 +20925,18 @@
       "value": "The download task will be removed from Aira, and the file will move to the system recycle bin.\n\n%1$s"
     },
     {
+      "name": "download_delete_local_file_message",
+      "value": "This removes the download task and permanently deletes the temporary file. You cannot recover it from the recycle bin.\n\n%1$s"
+    },
+    {
+      "name": "download_delete_local_task_message",
+      "value": "After deleting the task, you can no longer use this record to open the file or retry saving it.\n\n%1$s"
+    },
+    {
+      "name": "download_deleted_local_file",
+      "value": "Download task and temporary file deleted."
+    },
+    {
       "name": "download_delete_task_message",
       "value": "Only the Aira download task is deleted. The file stays on the device.\n\n%1$s"
     },
@@ -20266,7 +20946,7 @@
     },
     {
       "name": "download_delete_selected_message",
-      "value": "Delete %1$d selected downloads?\n\n\"Delete the task only\" keeps the file on the device. \"Delete the task and the file\" moves the file to the recycle bin."
+      "value": "Delete %1$d selected downloads?\n\n“Delete the task only” keeps the files. “Delete the task and the file” moves saved files to the recycle bin and permanently deletes temporary files."
     },
     {
       "name": "download_deleted_records",
@@ -20337,6 +21017,26 @@
       "value": "Download complete: %1$s."
     },
     {
+      "name": "download_export_saving",
+      "value": "Saving to system folder"
+    },
+    {
+      "name": "download_export_failed_short",
+      "value": "Save failed"
+    },
+    {
+      "name": "download_export_retry",
+      "value": "Retry save"
+    },
+    {
+      "name": "download_export_local_only",
+      "value": "Saved in Aira only"
+    },
+    {
+      "name": "download_export_retry_message",
+      "value": "Could not save %1$s. Try saving again."
+    },
+    {
       "name": "download_export_failed",
       "value": "Download complete, but saving to the system downloads folder failed. The file remains in Aira's temporary download folder: %1$s."
     },
@@ -20358,7 +21058,7 @@
     },
     {
       "name": "download_response_size_mismatch",
-      "value": "The download response does not match the original file size. Download it again from the original page."
+      "value": "The file size is unexpected. The download may be incomplete. Please download it again."
     },
     {
       "name": "download_connection_lost",
@@ -21825,6 +22525,10 @@
       "value": "Save to gallery"
     },
     {
+      "name": "context_menu_save_image_as",
+      "value": "Save as…"
+    },
+    {
       "name": "context_menu_copy_image",
       "value": "Copy image"
     },
@@ -21871,6 +22575,10 @@
     {
       "name": "context_menu_image_saved",
       "value": "Saved to gallery."
+    },
+    {
+      "name": "context_menu_image_saved_to_file",
+      "value": "Image saved."
     },
     {
       "name": "context_menu_image_save_failed",
@@ -22158,7 +22866,7 @@
     },
     {
       "name": "site_data_failure_cache",
-      "value": "Web cache: %1$s"
+      "value": "Cache: %1$s"
     },
     {
       "name": "site_data_failure_permissions",
@@ -22481,6 +23189,14 @@
       "value": "Requested to open %1$s."
     },
     {
+      "name": "external_nav_prompt_title",
+      "value": "Open an app?"
+    },
+    {
+      "name": "external_nav_appgallery",
+      "value": "AppGallery"
+    },
+    {
       "name": "external_nav_open_title",
       "value": "Open another app"
     },
@@ -22655,6 +23371,38 @@
     {
       "name": "web_runtime_external_resource",
       "value": "Trying to handle an external resource: %1$s"
+    },
+    {
+      "name": "popup_prompt_title",
+      "value": "Pop-up blocked. Allow it, then retry on the page."
+    },
+    {
+      "name": "popup_prompt_dismiss",
+      "value": "Keep blocking"
+    },
+    {
+      "name": "popup_prompt_once",
+      "value": "Allow once"
+    },
+    {
+      "name": "popup_prompt_always",
+      "value": "Always allow"
+    },
+    {
+      "name": "popup_prompt_session",
+      "value": "This session"
+    },
+    {
+      "name": "popup_retry_once",
+      "value": "Allowed once. Try again on the original page."
+    },
+    {
+      "name": "popup_retry_site",
+      "value": "Pop-ups allowed for this site. Try again on the original page."
+    },
+    {
+      "name": "popup_blocked_notice",
+      "value": "Pop-up blocked"
     },
     {
       "name": "web_runtime_popup_opened",
@@ -24069,6 +24817,62 @@
       "value": "I track monthly and annual plans together and check what I spent at the end of the month."
     },
     {
+      "name": "app_recommendation_weiguangmusic_name",
+      "value": "Weiguang Music"
+    },
+    {
+      "name": "app_recommendation_weiguangmusic_tagline",
+      "value": "Organize music from your device and NAS in one library"
+    },
+    {
+      "name": "app_recommendation_weiguangmusic_library",
+      "value": "Browse by album or artist"
+    },
+    {
+      "name": "app_recommendation_weiguangmusic_lyrics",
+      "value": "Follow along with synced lyrics"
+    },
+    {
+      "name": "app_recommendation_weiguangmusic_playlists",
+      "value": "Build playlists from your favorite tracks"
+    },
+    {
+      "name": "app_recommendation_weiguangmusic_faq_title",
+      "value": "Where does the music come from?"
+    },
+    {
+      "name": "app_recommendation_weiguangmusic_faq_text",
+      "value": "Import audio files from your device or connect your own NAS or music server."
+    },
+    {
+      "name": "app_recommendation_toki_name",
+      "value": "Toki Authenticator"
+    },
+    {
+      "name": "app_recommendation_toki_tagline",
+      "value": "Generate and manage two-factor codes on your device"
+    },
+    {
+      "name": "app_recommendation_toki_codes",
+      "value": "Generate codes offline"
+    },
+    {
+      "name": "app_recommendation_toki_groups",
+      "value": "Organize and search accounts"
+    },
+    {
+      "name": "app_recommendation_toki_backup",
+      "value": "Export encrypted backups"
+    },
+    {
+      "name": "app_recommendation_toki_faq_title",
+      "value": "How do I move to a new phone?"
+    },
+    {
+      "name": "app_recommendation_toki_faq_text",
+      "value": "Export an encrypted backup on your old phone, then import the file on the new phone and enter your backup password."
+    },
+    {
       "name": "app_recommendation_aira_tagline",
       "value": "A fast, clean browser"
     },
@@ -24169,12 +24973,152 @@
       "value": "Bookmark saved. Sync preparation could not finish."
     },
     {
-      "name": "settings_pro_shared_lifetime_period",
-      "value": "One purchase · Lifetime access"
+      "name": "aira_kitapp_title",
+      "value": "Membership"
     },
     {
-      "name": "settings_pro_shared_purchase_note",
-      "value": "One purchase, lifetime access, no automatic renewal. A purchased Aira lifetime membership currently also includes the app suite. Restore using the original HUAWEI ID."
+      "name": "aira_kitapp_summary",
+      "value": "%1$d apps included"
+    },
+    {
+      "name": "aira_kitapp_individual",
+      "value": "Individual price"
+    },
+    {
+      "name": "aira_kitapp_saved",
+      "value": "Save %1$s"
+    },
+    {
+      "name": "aira_kitapp_limited_free",
+      "value": "Free for now"
+    },
+    {
+      "name": "aira_kitapp_about_aira",
+      "value": "Browse across devices and sync bookmarks"
+    },
+    {
+      "name": "aira_kitapp_about_pinecone",
+      "value": "Track tasks and habits"
+    },
+    {
+      "name": "aira_kitapp_about_shengxi",
+      "value": "Ambient sounds for sleep and focus"
+    },
+    {
+      "name": "aira_kitapp_about_subdock",
+      "value": "Track costs and upcoming renewals"
+    },
+    {
+      "name": "aira_kitapp_about_glimmerclock",
+      "value": "Desk clock and focus timer"
+    },
+    {
+      "name": "aira_kitapp_about_weiguangmusic",
+      "value": "Play local and NAS music"
+    },
+    {
+      "name": "aira_kitapp_about_toki",
+      "value": "Generate two-factor codes"
+    },
+    {
+      "name": "aira_kitapp_app_details",
+      "value": "View app details"
+    },
+    {
+      "name": "aira_kitapp_browser",
+      "value": "Aira Pro benefits"
+    },
+    {
+      "name": "aira_kitapp_bookmarks",
+      "value": "Bookmark sync"
+    },
+    {
+      "name": "aira_kitapp_handoff",
+      "value": "Page handoff"
+    },
+    {
+      "name": "aira_kitapp_tabs",
+      "value": "Tabs across devices"
+    },
+    {
+      "name": "aira_kitapp_history",
+      "value": "History sync"
+    },
+    {
+      "name": "aira_kitapp_once",
+      "value": "No renewals"
+    },
+    {
+      "name": "aira_kitapp_purchase",
+      "value": "Get Kitapp One · %1$s"
+    },
+    {
+      "name": "aira_kitapp_subscribe",
+      "value": "Subscribe to Aira Pro only"
+    },
+    {
+      "name": "aira_kitapp_periods",
+      "value": "Monthly or yearly"
+    },
+    {
+      "name": "aira_kitapp_subscription_only",
+      "value": "Includes cloud features in Aira only. Other apps are sold separately."
+    },
+    {
+      "name": "aira_kitapp_renew",
+      "value": "Renews automatically each month or year. Cancel anytime in your HUAWEI ID settings."
+    },
+    {
+      "name": "aira_kitapp_choose",
+      "value": "Choose a billing period"
+    },
+    {
+      "name": "aira_kitapp_unselected",
+      "value": "Not selected"
+    },
+    {
+      "name": "aira_kitapp_selected",
+      "value": "Selected"
+    },
+    {
+      "name": "aira_kitapp_continue_month",
+      "value": "Continue · %1$s/month"
+    },
+    {
+      "name": "aira_kitapp_continue_year",
+      "value": "Continue · %1$s/year"
+    },
+    {
+      "name": "aira_kitapp_donation",
+      "value": "About donations"
+    },
+    {
+      "name": "aira_kitapp_legal",
+      "value": "Terms and privacy"
+    },
+    {
+      "name": "aira_kitapp_owned",
+      "value": "Kitapp One unlocked"
+    },
+    {
+      "name": "aira_kitapp_same_account",
+      "value": "Use the same HUAWEI ID in each app."
+    },
+    {
+      "name": "aira_kitapp_lifetime",
+      "value": "Lifetime membership"
+    },
+    {
+      "name": "aira_kitapp_separate_total",
+      "value": "%1$s if purchased separately"
+    },
+    {
+      "name": "aira_kitapp_terms",
+      "value": "Kitapp One Membership Agreement"
+    },
+    {
+      "name": "aira_kitapp_gate_agreement",
+      "value": "Review the Kitapp One Membership Agreement before purchase."
     },
     {
       "name": "settings_pro_review_title",

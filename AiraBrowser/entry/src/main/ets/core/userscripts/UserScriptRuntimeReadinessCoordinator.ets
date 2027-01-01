@@ -38,20 +38,24 @@ export class UserScriptRuntimeReadinessCoordinator {
     return this.executionInitializationPromise;
   }
 
+  isExecutionReady(): boolean {
+    return UserScriptRuntimeReadinessCoordinator.executionReady;
+  }
+
   listExecutionReadyScripts(): InstalledUserScriptState[] {
-    if (!UserScriptRuntimeReadinessCoordinator.executionReady) {
+    if (!this.isExecutionReady()) {
       return [];
     }
     return this.scriptRepository.listScripts().filter((script: InstalledUserScriptState): boolean => {
-      return this.valueStore.isScriptStateAvailable(script.id);
+      return !this.scriptRepository.isRemovingScript(script.id) && this.valueStore.isScriptStateAvailable(script.id);
     });
   }
 
   findExecutionReadyScript(scriptId: string): InstalledUserScriptState | undefined {
-    if (!UserScriptRuntimeReadinessCoordinator.executionReady) {
+    if (!this.isExecutionReady()) {
       return undefined;
     }
-    if (!this.valueStore.isScriptStateAvailable(scriptId)) {
+    if (this.scriptRepository.isRemovingScript(scriptId) || !this.valueStore.isScriptStateAvailable(scriptId)) {
       return undefined;
     }
     return this.scriptRepository.findScript(scriptId);

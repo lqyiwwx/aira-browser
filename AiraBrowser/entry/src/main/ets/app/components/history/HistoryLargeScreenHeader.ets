@@ -63,7 +63,8 @@ export struct HistoryLargeScreenHeader {
           surfaceRadius: 18,
           tintColor: resolveFloatingGlassMaterialTintForMode(this.storedResolvedThemeMode),
           fallbackColor: this.storedControlBackgroundColor,
-          backgroundBlurEnabled: false
+          controlsAboveGlass: true,
+          materialEnabled: true
         }) {
           SegmentedTabs({
             options: HISTORY_VIEW_MODE_OPTIONS,
@@ -72,8 +73,6 @@ export struct HistoryLargeScreenHeader {
             itemHeight: 30,
             fontSize: 14,
             barPadding: 3,
-            fallbackColor: $r('sys.color.ohos_id_color_background_transparent'),
-            barMaterialEnabled: false,
             onSelect: (id: string): void => {
               this.onViewModeChange(id as HistoryViewMode);
             }

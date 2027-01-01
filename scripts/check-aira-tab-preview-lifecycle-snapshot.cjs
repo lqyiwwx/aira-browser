@@ -92,6 +92,8 @@ assert.match(events[0].details, /tabs-overview-visible/);
 const storeModule = load(path.join(coreRoot, 'BrowserTabPreviewImageLeaseStore.ets'), {});
 const previewModule = load(path.join(coreRoot, 'BrowserTabPreviewCoordinator.ets'), {
   './BrowserTabPreviewImageLeaseStore': storeModule,
+  './tabsOverview/BrowserTabSnapshotPixelMapCache': load(path.join(coreRoot,
+    'tabsOverview/BrowserTabSnapshotPixelMapCache.ets'), {}),
   '@kit.PerformanceAnalysisKit': { hilog: { info() {}, warn() {} } },
   '@kit.ArkUI': {},
   '@kit.ArkWeb': {},
@@ -285,7 +287,10 @@ async function main() {
   assert.doesNotMatch(implementation, /capturePreview/, 'a hidden background page must not be snapshotted');
   const shell = fs.readFileSync(path.resolve(__dirname,
     '../AiraBrowser/entry/src/main/ets/app/pages/BrowserShellPage.ets'), 'utf8');
-  assert.match(shell, /persistImmediateSharedSnapshot\(/, 'a visible leave must write a new card file before returning');
+  assert.match(shell, /replaceVisibleTabCardImage\([\s\S]*?const adopted = this\.browserTabPreviewCoordinator\.adoptExternalTransitionSnapshot\(/,
+    'the outgoing frame must be adopted before leaving');
+  assert.doesNotMatch(shell, /await this\.browserTabPreviewCoordinator\.persistImmediateSharedSnapshot\(/,
+    'a tab switch must not wait for the image file');
   assert.match(shell, /captureOutgoingTabVisibleSurfacePreview[\s\S]{0,180}replaceVisibleTabCardImage/,
     'opening a new tab must replace the visible card image');
   console.log('Tab preview lifecycle snapshot checks passed.');

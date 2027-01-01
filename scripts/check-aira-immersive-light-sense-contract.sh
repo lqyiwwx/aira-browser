@@ -7,6 +7,7 @@ COMPONENT_DIR="${REPO_ROOT}/AiraBrowser/entry/src/main/ets/app/components"
 TOKEN_FILE="${COMPONENT_DIR}/common/FloatingGlassMaterialTokens.ets"
 ACCESS_FILE="${COMPONENT_DIR}/common/ArkUiMaterialAccess.ets"
 SURFACE_FILE="${COMPONENT_DIR}/common/FloatingGlassMaterialSurface.ets"
+APP_PROMPT_FILE="${COMPONENT_DIR}/browser/BrowserExternalNavigationPromptCard.ets"
 BROWSER_SURFACE_FILE="${COMPONENT_DIR}/browser/BrowserFloatingGlassMaterialSurface.ets"
 BOTTOM_SURFACE_FILE="${COMPONENT_DIR}/browser/BrowserBottomChromeImmersiveMaterialSurface.ets"
 TABS_OVERLAY_FILE="${COMPONENT_DIR}/browser/BrowserTabsFloatingOverlay.ets"
@@ -62,13 +63,18 @@ if rg -q --fixed-strings 'uiMaterial.ImmersiveStyle.' \
   fail 'ImmersiveStyle enum access must remain encapsulated in ArkUiMaterialAccess.'
 fi
 if rg -q --fixed-strings 'isImmersiveMaterialSupported' "$TOKEN_FILE"; then
-  fail 'the client SDK used by this repository does not expose isImmersiveMaterialSupported; keep the API-version and MaterialState gate.'
+  fail 'keep the API 26 device support query in ArkUiMaterialAccess, separate from the shared MaterialState gate.'
 fi
 
 require_text "$SURFACE_FILE" '@Prop materialEnabled: boolean = false;' \
   'ordinary FloatingGlassMaterialSurface instances must be opt-in.'
 require_text "$SURFACE_FILE" "@Prop fallbackColor: ResourceColor = \$r('app.color.surface_glass_background');" \
   'ordinary FloatingGlassMaterialSurface instances must have a visible glass-like fallback.'
+require_text "$APP_PROMPT_FILE" '.backgroundColor(this.storedFloatingSurfaceColor)' \
+  'app-open prompts must use the opaque floating surface of the current theme.'
+if rg -q 'FloatingGlassMaterial|systemMaterial\(|backgroundBlurStyle\(|overlayOpacity:' "$APP_PROMPT_FILE"; then
+  fail 'app-open prompts must stay solid without glass or background blur.'
+fi
 require_text "$BROWSER_SURFACE_FILE" '@Prop materialEnabled: boolean = false;' \
   'ordinary BrowserFloatingGlassMaterialSurface instances must be opt-in.'
 require_text "$BROWSER_SURFACE_FILE" "@Prop fallbackColor: ResourceColor = \$r('app.color.surface_glass_background');" \
@@ -111,13 +117,12 @@ if printf '%s\n' "$sheet_block" | rg -q --fixed-strings 'systemMaterial('; then
   fail 'toolbar Sheet child content must not set a nested systemMaterial.'
 fi
 
-if rg -q --fixed-strings 'MaterialLevel.SMOOTH' "$SETTINGS_HDS_FILE" "$MANAGEMENT_HDS_FILE"; then
-  fail 'HDS title bars must use the device-adaptive material level.'
-fi
-require_text "$SETTINGS_HDS_FILE" 'materialLevel: hdsMaterial.MaterialLevel.ADAPTIVE' \
-  'Settings HDS title bar must use ADAPTIVE material level.'
-require_text "$MANAGEMENT_HDS_FILE" 'materialLevel: hdsMaterial.MaterialLevel.ADAPTIVE' \
-  'Management HDS title bar must use ADAPTIVE material level.'
+for file in "$SETTINGS_HDS_FILE" "$MANAGEMENT_HDS_FILE"; do
+  require_text "$file" '@StorageProp(BROWSER_EXQUISITE_MATERIAL_KEY) private exquisiteMaterial: boolean = false' \
+    'HDS title bars must follow the global experiment and default to adaptive.'
+  require_text "$file" 'systemMaterialEffect: resolveHdsMaterialEffect(this.exquisiteMaterial)' \
+    'HDS title bars must use the shared material policy.'
+done
 require_text "$MANAGEMENT_HDS_FILE" 'materialEnabled: true' \
   'Management HDS title actions must explicitly opt into the API-gated material.'
 require_text "$CENTERED_DIALOG_FILE" 'instance.backgroundColor(resolveCenteredDialogSurfaceColor())' \
@@ -174,20 +179,63 @@ require_text "$SEGMENTED_TABS_FILE" 'HdsTabsController' \
   'shared segmented tabs must use the HDS Tabs controller for controlled selection.'
 require_text "$SEGMENTED_TABS_FILE" '.barMode(BarMode.Fixed)' \
   'shared segmented tabs must use the fixed HDS bar layout.'
-require_text "$SEGMENTED_TABS_FILE" '.barFloatingStyle(this.resolveBarFloatingStyle())' \
-  'shared segmented tabs must use the HDS floating bar style.'
-require_text "$SEGMENTED_TABS_FILE" 'systemMaterialEffect' \
-  'shared segmented tabs must configure the HDS system material effect.'
-require_text "$SEGMENTED_TABS_FILE" 'hdsMaterial.MaterialType.ADAPTIVE' \
-  'shared segmented tabs must use the device-adaptive HDS material type.'
-require_text "$SEGMENTED_TABS_FILE" 'hdsMaterial.MaterialLevel.ADAPTIVE' \
-  'shared segmented tabs must use the device-adaptive HDS material level.'
-require_text "$SEGMENTED_TABS_FILE" 'hdsMaterial.getSystemMaterialTypes()' \
-  'shared segmented tabs must query HDS material compatibility before enabling the effect.'
-if rg -q --fixed-strings 'FloatingGlassMaterialSurface' "$SEGMENTED_TABS_FILE" || \
-   rg -q --fixed-strings 'uiMaterial' "$SEGMENTED_TABS_FILE"; then
-  fail 'shared segmented tabs must not fall back to the old immersive-material surface API.'
+require_text "$SEGMENTED_TABS_FILE" '.barBackgroundColor(Color.Transparent)' \
+  'segmented tabs must leave the native floating material visible.'
+require_text "$SEGMENTED_TABS_FILE" '.barBackgroundBlurStyle(BlurStyle.NONE)' \
+  'segmented tabs must not blur the native floating material twice.'
+if rg -q 'systemMaterialEffect|barFloatingStyle|hdsMaterial' "$SEGMENTED_TABS_FILE" || \
+   rg -q 'HdsImmersiveMaterialSurface|HdsTabsFloatingStyle|isHdsMaterialAvailable' "$COMPONENT_DIR" -g '*.ets'; then
+  fail 'shared floating controls must not restore the legacy HDS plate.'
 fi
+EXQUISITE_FILE="${COMPONENT_DIR}/common/ExquisiteFloatingMaterialSurface.ets"
+require_text "$EXQUISITE_FILE" '.barFloatingStyle(buildExquisiteFloatingStyle(this.resolveBarWidth()))' \
+  'the shared HDS material must follow the measured width of the control.'
+require_text "$EXQUISITE_FILE" '.hitTestBehavior(HitTestMode.None)' \
+  'the experimental background must not intercept controls or gestures.'
+require_text "$EXQUISITE_FILE" ".accessibilityLevel('no-hide-descendants')" \
+  'a decorative native tab must not be announced as a control.'
+require_text "$SURFACE_FILE" 'this.materialEnabled && this.exquisiteMaterial' \
+  'the shared experiment may only upgrade controls already using immersive material.'
+require_text "$SURFACE_FILE" 'interactiveContent: this.controlsAboveGlass' \
+  'the full control area must still handle taps with the experiment enabled.'
+require_text "$SURFACE_FILE" '@StorageProp(BROWSER_EXQUISITE_MATERIAL_KEY)' \
+  'shared glass controls must follow the global experiment.'
+BAR_FILE="${COMPONENT_DIR}/common/ArkUiFloatingMaterialSurface.ets"
+require_text "$SURFACE_FILE" 'this.materialEnabled &&' 'native material needs an explicit opt-in.'
+require_text "$SURFACE_FILE" 'createInteractiveFloatingBarStyle()' 'floating controls must check API 26 support.'
+require_text "$SURFACE_FILE" 'ArkUiFloatingMaterialSurface({' 'floating controls must use the native bar.'
+require_text "$BROWSER_SURFACE_FILE" 'materialEnabled: this.materialEnabled' 'browser controls must forward the opt-in.'
+require_text "$BAR_FILE" '.barFloatingStyle(this.barStyle)' 'native bar must install the shared API 26 style.'
+require_text "$BAR_FILE" '.tabBar(this.buildControls)' 'native bar must host adaptive foregrounds.'
+require_text "$BAR_FILE" 'this.interactiveContent ? HitTestMode.Default : HitTestMode.BLOCK_DESCENDANTS' \
+  'decorative tab bars must leave hit testing to the full-size controls.'
+require_text "$SURFACE_FILE" 'if (this.controlsAboveGlass)' 'interactive groups need the full surface outside the inset TabBar.'
+require_text "$COMPONENT_DIR/browser/NovelReaderSurfaceHost.ets" '.hitTestBehavior(HitTestMode.BLOCK_DESCENDANTS)' \
+  'reader glass must let its parent handle taps and drags.'
+# A full-size Button inside a native tab item still loses its edges to the system insets.
+if rg -Un 'FloatingGlassMaterialSurface\(\{\n([^{}\n]*\n)* +materialEnabled: (true|this\.immersiveMaterialEnabled),?\n([^{}\n]*\n)* +\}\) \{\n +(Button\(|this\.buildIconAction|if \(typeof this\.accessibilityLabel)' \
+    "$COMPONENT_DIR" -g '*.ets'; then
+  fail 'place the icon inside the glass and the full-size action outside it.'
+fi
+for file in bookmarks/BookmarkRootTabs history/HistoryManagerHeader history/HistoryLargeScreenHeader \
+  browser/BrowserMediaResourcesSheet browser/BrowserDownloadManagementScreen browser/HomeShortcutSelectionSheet \
+  browser/BrowserTabsOverviewBottomChrome novel/NovelBookshelfScreen common/FloatingSelectionToolbar; do
+  require_text "${COMPONENT_DIR}/${file}.ets" 'controlsAboveGlass: true' "inset hit targets in ${file}"
+done
+require_text "$BAR_FILE" "this.insetControls ? '100%' : this.resolveBarWidth()" \
+  'small buttons must keep their full width in the inset tab slot.'
+require_text "$BAR_FILE" "this.insetControls ? '100%' : this.surfaceHeight" \
+  'small buttons must keep their full height in the inset tab slot.'
+OVERVIEW_FILE="${COMPONENT_DIR}/browser/BrowserTabsOverviewBottomChrome.ets"
+if [ "$(rg -c 'materialEnabled: true' "$OVERVIEW_FILE")" != 3 ] || \
+   rg -q 'pressedOuterScale|\.shadow\(|\.scale\(' "$OVERVIEW_FILE"; then
+  fail 'overview buttons, switcher and close-all menu must use native glass without a second press scale or shadow.'
+fi
+for file in bookmarks/BookmarkRootTabs history/HistoryManagerHeader browser/BrowserMediaResourcesSheet \
+  browser/BrowserDownloadManagementScreen browser/NovelReaderSurfaceHost novel/NovelBookshelfScreen \
+  common/FloatingSelectionToolbar settings/SettingsHdsScaffold; do
+  require_text "${COMPONENT_DIR}/${file}.ets" 'materialEnabled: true' "missing native material on ${file}"
+done
 
 while IFS= read -r file; do
   case "$file" in

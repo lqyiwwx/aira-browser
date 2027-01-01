@@ -42,6 +42,8 @@ CONFIG_STORE_REL="AiraBrowser/entry/src/main/ets/services/sync/AiraSyncConfigSto
 MERGE_SERVICE_REL="AiraBrowser/entry/src/main/ets/services/sync/AiraBookmarkMergeService.ets"
 DECISION_SERVICE_REL="AiraBrowser/entry/src/main/ets/services/sync/AiraBookmarkSyncDecisionService.ets"
 PERSONALIZATION_SERVICE_REL="AiraBrowser/entry/src/main/ets/services/sync/PersonalizationSyncService.ets"
+PERSONALIZATION_MERGE_REL="AiraBrowser/entry/src/main/ets/services/sync/PersonalizationSyncMergeService.ets"
+PERSONALIZATION_COMPUTE_REL="AiraBrowser/entry/src/main/ets/services/sync/PersonalizationSyncComputeExecutor.ets"
 PERSONALIZATION_SNAPSHOT_REL="AiraBrowser/entry/src/main/ets/services/sync/PersonalizationSyncSnapshotService.ets"
 PERSONALIZATION_COLLECTION_REL="AiraBrowser/entry/src/main/ets/services/sync/PersonalizationSyncCollectionMergeService.ets"
 NOVEL_MODULE_REL="AiraBrowser/entry/src/main/ets/services/sync/NovelBookshelfSyncModule.ets"
@@ -54,7 +56,7 @@ AGENTS_REL="AGENTS.md"
 for rel_path in "${MODELS_REL}" "${PROVIDER_OPERATIONS_REL}" "${SYNC_SERVICE_REL}" \
   "${CONFIG_STORE_REL}" "${MERGE_SERVICE_REL}" "${DECISION_SERVICE_REL}" "${ADR_PROVIDER_REL}" \
   "${PERSONALIZATION_SERVICE_REL}" "${PERSONALIZATION_SNAPSHOT_REL}" \
-  "${PERSONALIZATION_COLLECTION_REL}" "${NOVEL_MODULE_REL}" "${NOVEL_MERGE_REL}" \
+  "${PERSONALIZATION_MERGE_REL}" "${PERSONALIZATION_COMPUTE_REL}" "${PERSONALIZATION_COLLECTION_REL}" "${NOVEL_MODULE_REL}" "${NOVEL_MERGE_REL}" \
   "${ADR_NOVEL_REL}" "${ADR_BOOKMARK_REL}" "${AGENTS_REL}"; do
   if [ ! -f "${REPO_ROOT}/${rel_path}" ]; then
     fail "missing ${rel_path}"
@@ -105,6 +107,12 @@ if [ "${failures}" -eq 0 ]; then
   require_pattern "${SYNC_SERVICE_REL}" \
     'bookmarkDecisionService\.decideCooperatively\([\s\S]*baseline: conservativeMerge \? null : historyPlan\.baselineSnapshot' \
     "Provider-switch decisions must discard unrelated Provider baselines before the decision owner merges"
+  require_pattern "${SYNC_SERVICE_REL}" \
+    "const deletionPolicy: AiraBookmarkMergeDeletionPolicy = conservativeMerge\\s*\\? 'preserve-live-on-provider-switch' : 'propagate'[\\s\\S]*adoptRemoteBookmarkIdentityOnFirstSync\\(remoteState.snapshot, deletionPolicy\\)[\\s\\S]*deletionPolicy: deletionPolicy" \
+    "identity adoption and merge must share the established Provider switch's deletion policy"
+  require_pattern "${DECISION_SERVICE_REL}" \
+    'computeExecutor\.mergeCooperatively\([\s\S]*input\.deletionPolicy' \
+    "the decision owner must forward the deletion policy to Bookmark compute"
   require_pattern "${MERGE_SERVICE_REL}" \
     'deletionPolicy: AiraBookmarkMergeDeletionPolicy = '\''propagate'\''' \
     "ordinary Bookmark merges must retain single-sided deletion propagation by default"
@@ -114,12 +122,15 @@ if [ "${failures}" -eq 0 ]; then
   require_pattern "${MERGE_SERVICE_REL}" \
     'buildIgnoredEntityIdSet[\s\S]*mergeOrderedIds[\s\S]*protectedEntityIds\.has\(id\)[\s\S]*mergeOrderedIdsCooperatively[\s\S]*protectedEntityIds\.has\(id\)' \
     "Provider-switch merge must preserve protected live entities in their canonical order membership"
-  require_pattern "${PERSONALIZATION_SERVICE_REL}" \
+  require_pattern "${PERSONALIZATION_COMPUTE_REL}" \
+    'mergePersonalization[\s\S]*mergeSnapshots\(local, remote, selection, preferRemote, intent\)[\s\S]*mergePersonalization, sectionData\(local\),[\s\S]*selection, preferRemote, intent\)[\s\S]*mergeSnapshots\(local, remote, selection, preferRemote, intent\)' \
+    "worker and local fallback must both retain the Personalization switch intent"
+  require_pattern "${PERSONALIZATION_MERGE_REL}" \
     'mergeSnapshots[\s\S]*preserveUnselectedSection\(id, localSection, remoteSection, intent\)[\s\S]*preserveUnselectedSection[\s\S]*intent: PersonalizationSyncMergeIntent = '\''ordinary'\''[\s\S]*mergeConcurrentSection\(id, localContent, remoteContent, intent\)' \
     "unselected Personalization collections must retain Provider-switch live-preservation intent"
   require_pattern "${PERSONALIZATION_SERVICE_REL}" \
-    'const mergeIntent: PersonalizationSyncMergeIntent = options\.targetRemoteKind !== undefined &&[\s\S]*settings\.remoteKind !== '\''none'\'' && settings\.remoteKind !== activeProvider[\s\S]*\? '\''provider-switch'\''[\s\S]*: '\''ordinary'\''' \
-    "Personalization must reserve conservative merge for established cross-Provider switches"
+    "const switching = options\.targetRemoteKind !== undefined && settings\.remoteKind !== 'none'[\s\S]*settings\.remoteKind !== activeProvider[\s\S]*activeProvider === 'webdav' && options\.targetMergeIntent === 'provider-switch'[\s\S]*personalization\.providerSwitchPending === true[\s\S]*switching \|\| deferred \? 'provider-switch' : 'ordinary'" \
+    "Personalization must only protect established switches, including deferred merges and WebDAV replacements"
   require_pattern "${PERSONALIZATION_SERVICE_REL}" \
     'mergeRemoteHeads\(localBaseSnapshot, remoteState, config, mergeIntent\)[\s\S]*novelBookshelfSyncModule\.sync\([\s\S]*'\''active'\'',[\s\S]*mergeIntent' \
     "Personalization and its Novel companion must receive the same Provider-switch intent"
@@ -127,10 +138,10 @@ if [ "${failures}" -eq 0 ]; then
     'remoteStore\.writeSnapshot\([\s\S]*confirmRemoteSnapshot\([\s\S]*applyMergedSnapshot\([\s\S]*saveProviderRuntimeState\(' \
     "Personalization must confirm a complete remote write before local apply and runtime advancement"
   require_pattern "${PERSONALIZATION_SNAPSHOT_REL}" \
-    'mergeConcurrentSection[\s\S]*intent: PersonalizationSyncMergeIntent = '\''ordinary'\''[\s\S]*return adapter\.merge\(localSection, remoteSection, intent\)' \
-    "Personalization collection adapters must receive explicit merge intent"
+    'mergeConcurrentSection[\s\S]*intent: PersonalizationSyncMergeIntent = '\''ordinary'\''[\s\S]*return this\.mergeHomeShortcutsSection\(localSection, remoteSection, intent\)[\s\S]*return this\.mergeSearchSection\(localSection, remoteSection, intent\)' \
+    "Personalization collection merges must receive explicit merge intent"
   require_pattern "${PERSONALIZATION_COLLECTION_REL}" \
-    'PersonalizationSyncCollectionMergeIntent = '\''ordinary'\'' \| '\''provider-switch'\''[\s\S]*const preservesLive = intent === '\''provider-switch'\'' && liveUpdatedAt > 0' \
+    'PersonalizationSyncCollectionMergeIntent = '\''ordinary'\'' \| '\''provider-switch'\''[\s\S]*const preservesLive = intent === '\''provider-switch'\'' && \(localItem !== undefined \|\| remoteItem !== undefined\)' \
     "Personalization collections must preserve a live value against an opposing switch tombstone"
   require_pattern "${NOVEL_MODULE_REL}" \
     'mergeIntent: NovelBookshelfSyncMergeIntent = '\''ordinary'\''[\s\S]*mergeRemoteHeads\([\s\S]*mergeIntent[\s\S]*mergeService\.merge\(aggregate\.snapshot, headSnapshots\[index\], intent\)' \

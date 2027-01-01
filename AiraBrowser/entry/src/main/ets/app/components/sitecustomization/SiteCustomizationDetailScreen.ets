@@ -4,6 +4,7 @@ import {
 } from '../../../core/sitecustomization/SiteCustomizationManagementViewModel';
 import {
   SiteCustomizationPermissionGroupState,
+  SiteCustomizationPermissionOptionState,
   SiteJavaScriptPolicy
 } from '../../../core/sitecustomization/SiteCustomizationManagementCoordinator';
 import {
@@ -64,6 +65,8 @@ export struct SiteCustomizationDetailScreen {
     javaScriptPolicy: 'default',
     hasJavaScriptRule: false,
     javaScriptCanApply: true,
+    forceDarkDisabled: false,
+    canEditForceDark: false,
     privateSiteEnabled: false,
     preserveCookiesOnClose: false,
     hasPrivateSiteRule: false,
@@ -72,6 +75,7 @@ export struct SiteCustomizationDetailScreen {
     resetEnabled: false,
     hasUnreadableEntry: false
   };
+  onToggleForceDarkDisabled?: (disabled: boolean) => void;
   onTogglePrivateSite?: (enabled: boolean) => void;
   onTogglePrivateSitePreserveCookies?: (enabled: boolean) => void;
   onOpenPermission?: (kind: string) => void;
@@ -104,6 +108,9 @@ export struct SiteCustomizationDetailScreen {
             state: this.state,
             renderVersion: this.renderVersion,
             focusCapability: this.focusCapability,
+            onToggleForceDarkDisabled: (disabled: boolean) => {
+              this.onToggleForceDarkDisabled?.(disabled);
+            },
             onTogglePrivateSite: (enabled: boolean) => {
               this.onTogglePrivateSite?.(enabled);
             },
@@ -155,6 +162,8 @@ export struct SiteCustomizationDetailSections {
     javaScriptPolicy: 'default',
     hasJavaScriptRule: false,
     javaScriptCanApply: true,
+    forceDarkDisabled: false,
+    canEditForceDark: false,
     privateSiteEnabled: false,
     preserveCookiesOnClose: false,
     hasPrivateSiteRule: false,
@@ -163,6 +172,7 @@ export struct SiteCustomizationDetailSections {
     resetEnabled: false,
     hasUnreadableEntry: false
   };
+  onToggleForceDarkDisabled?: (disabled: boolean) => void;
   onTogglePrivateSite?: (enabled: boolean) => void;
   onTogglePrivateSitePreserveCookies?: (enabled: boolean) => void;
   onOpenPermission?: (kind: string) => void;
@@ -267,6 +277,17 @@ export struct SiteCustomizationDetailSections {
             rowPosition: 'first'
           })
           SettingsGroupDivider({ dividerColor: this.storedDividerColor })
+          SettingsSwitchRow({
+            title: $r('app.string.settings_site_customization_disable_force_dark'),
+            desktopPresentation: this.desktopPresentation,
+            checked: this.state.forceDarkDisabled,
+            isEnabled: this.state.canEditForceDark,
+            rowPosition: 'middle',
+            onChange: (disabled: boolean) => {
+              this.onToggleForceDarkDisabled?.(disabled);
+            }
+          })
+          SettingsGroupDivider({ dividerColor: this.storedDividerColor })
         }
         SettingsNavigationRow({
           title: $r('app.string.settings_site_customization_helper_identity'),
@@ -357,7 +378,7 @@ export struct SiteCustomizationDetailSections {
       SettingsNavigationRow({
         title: group.title,
         desktopPresentation: this.desktopPresentation,
-        value: this.resolveRuleLabel(group.selectedRule),
+        value: this.resolveRuleLabel(group),
         rowPosition: rowPosition,
         primaryTextColor: this.storedPrimaryTextColor,
         secondaryTextColor: this.storedSecondaryTextColor,
@@ -438,14 +459,11 @@ export struct SiteCustomizationDetailSections {
     return `${this.renderVersion}_${group.kind}_${group.selectedRule}`;
   }
 
-  private resolveRuleLabel(rule: string): ResourceStr {
-    if (rule === 'allow') {
-      return $r('app.string.settings_site_capability_rule_allow');
-    }
-    if (rule === 'block') {
-      return $r('app.string.settings_site_capability_rule_block');
-    }
-    return $r('app.string.settings_site_capability_rule_ask');
+  private resolveRuleLabel(group: SiteCustomizationPermissionGroupState): ResourceStr {
+    const selected = group.options.find((option: SiteCustomizationPermissionOptionState) => {
+      return option.value === group.selectedRule;
+    });
+    return selected?.label ?? '';
   }
 
   private resolveRowPosition(index: number, total: number): 'single' | 'first' | 'middle' | 'last' {

@@ -1,5 +1,8 @@
 import { curves } from '@kit.ArkUI';
-import { BROWSER_THEME_STORAGE_RESOLVED_MODE_KEY } from '../../../core/theme/BrowserThemeStorageKeys';
+import {
+  BROWSER_THEME_STORAGE_FLOATING_SURFACE_KEY,
+  BROWSER_THEME_STORAGE_RESOLVED_MODE_KEY
+} from '../../../core/theme/BrowserThemeStorageKeys';
 import { FloatingGlassMaterialSurface } from './FloatingGlassMaterialSurface';
 import { resolveFloatingGlassMaterialTintForMode } from './FloatingGlassMaterialTokens';
 
@@ -113,6 +116,7 @@ export struct TopFloatingSwipeDismissContainer {
   @Prop active: boolean = true;
   @Watch('resetSwipeState')
   @Prop resetKey: string = '';
+  @Prop dismissDownward: boolean = false;
   entryVisible: boolean = true;
   entryOffsetYVp: number = 0;
   flyoutOffsetYVp: number = TOP_FLOATING_SWIPE_DEFAULT_FLYOUT_OFFSET_Y;
@@ -230,7 +234,7 @@ export struct TopFloatingSwipeDismissContainer {
   }
 
   private notifyDismissed(): void {
-    if (this.dismissedNotified) {
+    if (!this.swipeClosing || this.dismissedNotified) {
       return;
     }
     this.dismissedNotified = true;
@@ -245,7 +249,9 @@ export struct TopFloatingSwipeDismissContainer {
     }
   }
 
-  private clampSwipeOffsetY(offsetY: number): number {
+  private clampSwipeOffsetY(gestureY: number): number {
+    // Use the same negative dismissal distance for both edges. Mirror only input and drawing.
+    const offsetY = this.dismissDownward ? -gestureY : gestureY;
     if (offsetY > 0) {
       return Math.min(TOP_FLOATING_SWIPE_DOWN_LIMIT, offsetY * TOP_FLOATING_SWIPE_DOWN_RESISTANCE);
     }
@@ -254,7 +260,7 @@ export struct TopFloatingSwipeDismissContainer {
 
   private resolveTranslateY(): number {
     const entryOffsetY = this.entryVisible ? 0 : this.entryOffsetYVp;
-    return entryOffsetY + this.swipeOffsetY;
+    return entryOffsetY + (this.dismissDownward ? -this.swipeOffsetY : this.swipeOffsetY);
   }
 
   private resolveOpacity(): number {
@@ -276,7 +282,9 @@ export struct TopFloatingSwipeDismissContainer {
 
 @Component
 export struct TopFloatingSurface {
+  @StorageProp(BROWSER_THEME_STORAGE_FLOATING_SURFACE_KEY) private storedFloatingSurfaceColor: string = '#FFFFFF';
   @StorageProp(BROWSER_THEME_STORAGE_RESOLVED_MODE_KEY) private storedResolvedThemeMode: string = 'light';
+  useSolidBackground: boolean = false;
   heightVp: number = 54;
   radiusVp: number = TOP_FLOATING_DEFAULT_RADIUS;
   paddingLeftVp: number = 0;
@@ -292,8 +300,9 @@ export struct TopFloatingSurface {
         surfaceHeight: this.heightVp,
         surfaceRadius: this.radiusVp,
         tintColor: resolveFloatingGlassMaterialTintForMode(this.storedResolvedThemeMode),
-        fallbackColor: $r('app.color.browser_bottom_toolbar_glass_background'),
-        backgroundBlurEnabled: true
+        fallbackColor: this.useSolidBackground ? this.storedFloatingSurfaceColor :
+          $r('app.color.browser_bottom_toolbar_glass_background'),
+        backgroundBlurEnabled: !this.useSolidBackground
       }) {
         Row() {
           this.content()

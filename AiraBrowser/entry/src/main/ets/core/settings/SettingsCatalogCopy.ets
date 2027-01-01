@@ -20,7 +20,7 @@ export function localizeSettingsCatalogCopy(value: ResourceStr): ResourceStr {
   switch (value) {
     case '360 搜索':
       return $r('app.string.settings_catalog_360_search');
-    case '捐赠Pro':
+    case 'Kitapp One':
       return $r('app.string.settings_catalog_aira_pro');
     case 'Aira Pro会员服务协议':
       return $r('app.string.settings_pro_legal_membership_full');
@@ -218,6 +218,8 @@ export function localizeSettingsCatalogCopy(value: ResourceStr): ResourceStr {
       return $r('app.string.settings_privacy_restore');
     case '提示保存新密码':
       return $r('app.string.settings_privacy_protection_password_save_prompt');
+    case '最高档沉浸光感':
+      return $r('app.string.settings_experiments_exquisite');
     case '搜狗':
       return $r('app.string.settings_catalog_sogou');
     case '搜索历史':
@@ -276,6 +278,8 @@ export function localizeSettingsCatalogCopy(value: ResourceStr): ResourceStr {
       return $r('app.string.settings_privacy_blur_previews');
     case '浅色':
       return $r('app.string.settings_appearance_light');
+    case '沉浸光感':
+      return $r('app.string.settings_experiments_immersive_lighting');
     case '浏览资料':
       return $r('app.string.settings_general_browsing_data');
     case '深色':
@@ -284,6 +288,8 @@ export function localizeSettingsCatalogCopy(value: ResourceStr): ResourceStr {
       return $r('app.string.settings_privacy_protection_adblock_clear_stats');
     case '清除搜索历史':
       return $r('app.string.settings_search_engine_clear_history');
+    case '清理缓存':
+      return $r('app.string.settings_cache_cleanup_title');
     case '清除浏览数据':
       return $r('app.string.settings_catalog_clear_browsing_data');
     case '源代码仓库':

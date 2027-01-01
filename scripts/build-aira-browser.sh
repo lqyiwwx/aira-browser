@@ -47,6 +47,7 @@ HISTORY_RETRY_BACKOFF_TEST="${REPO_ROOT}/scripts/check-aira-history-retry-backof
 SEARCH_SUGGESTION_RESPONSIVENESS_TEST="${REPO_ROOT}/scripts/check-aira-search-suggestion-responsiveness.cjs"
 SYNC_DIAGNOSTICS_TEST="${REPO_ROOT}/scripts/check-aira-sync-diagnostics.cjs"
 HUAWEI_LOGIN_DIAGNOSTICS_TEST="${REPO_ROOT}/scripts/check-aira-huawei-login-diagnostics.cjs"
+ACCOUNT_REFRESH_TEST="${REPO_ROOT}/scripts/check-aira-account-refresh.cjs"
 WEBDAV_LOCK_NULL_PLACEHOLDER_TEST="${REPO_ROOT}/scripts/check-aira-webdav-lock-null-placeholder.cjs"
 DIALOG_ACTION_LAYOUT_TEST="${REPO_ROOT}/scripts/check-aira-dialog-action-layout.cjs"
 READING_PAGINATION_TEST="${REPO_ROOT}/scripts/check-aira-reading-pagination.cjs"
@@ -82,6 +83,7 @@ SHARED_HTML_VIEWER_GUARD_SCRIPT="${REPO_ROOT}/scripts/check-aira-shared-html-vie
 QQ_WEB_LOGIN_GUARD_SCRIPT="${REPO_ROOT}/scripts/check-aira-qq-web-login.cjs"
 WEB_SWIPE_NAVIGATION_GUARD_SCRIPT="${REPO_ROOT}/scripts/check-aira-web-swipe-navigation.cjs"
 TABS_STACK_GUARD_SCRIPT="${REPO_ROOT}/scripts/check-aira-tabs-stack.cjs"
+TABS_OVERVIEW_ICONS_GUARD_SCRIPT="${REPO_ROOT}/scripts/check-aira-tabs-overview-icons.cjs"
 VERTICAL_TABS_CLOSE_GUARD_SCRIPT="${REPO_ROOT}/scripts/check-aira-vertical-tabs-close.cjs"
 RENDERER_RECOVERY_GUARD_SCRIPT="${REPO_ROOT}/scripts/check-aira-renderer-recovery.cjs"
 SAME_DOCUMENT_RESTORABLE_STATE_GUARD_SCRIPT="${REPO_ROOT}/scripts/check-aira-same-document-restorable-state.cjs"
@@ -331,6 +333,7 @@ if [ ! -d "${PROJECT_DIR}" ]; then
 fi
 
 configure_cargo_home
+node "${REPO_ROOT}/scripts/generate-aira-media-video-frame-probe.cjs"
 
 if [ ! -x "${ARCH_GUARD_SCRIPT}" ]; then
   fail "Architecture guardrail script not executable: ${ARCH_GUARD_SCRIPT}"
@@ -357,13 +360,57 @@ fi
 "${HISTORY_SYNC_GUARD_SCRIPT}"
 node "${HISTORY_PROVIDER_TRANSITION_TEST}"
 node "${SYNC_RESPONSIVENESS_TEST}"
+node --test "${REPO_ROOT}/scripts/check-aira-huawei-bookmark-read-responsiveness.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-provider-switch-matrix.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-sync-goal-changes.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-sync-failure-recovery.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-webdav-candidate.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-personal-server-pairing-errors.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-personal-server-config-page.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-sync-recovery.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-bookmark-interruption.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-history-apply-responsiveness.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-history-block-reuse.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-history-freeze.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-history-merge-plan.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-bookmark-remote-snapshot.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-novel-bookshelf-sync-responsiveness.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-personalization-sync-responsiveness.cjs"
 node "${HISTORY_REPLICA_RESPONSIVENESS_TEST}"
 node "${HISTORY_RECORD_VALIDATION_TEST}"
 node "${HISTORY_REMOTE_READ_BUDGET_TEST}"
 node "${HISTORY_RETRY_BACKOFF_TEST}"
 node "${SEARCH_SUGGESTION_RESPONSIVENESS_TEST}"
 node "${SYNC_DIAGNOSTICS_TEST}"
+node --test "${REPO_ROOT}/scripts/check-aira-web-browsing-performance.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-local-scroll-signal.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-adblock-responsiveness.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-tab-write-responsiveness.cjs"
+node --test "${REPO_ROOT}/scripts/check-aira-native-login-check.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-native-spa-navigation.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-web-bottom-safe-area.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-login-icon-discovery.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-novel-login-isolation.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-adblock-csp-redirect.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-web-frame-isolation.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-web-appearance-refresh.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-web-top-color.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-web-top-sampler.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-browser-image-cache.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-cache-maintenance.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-cache-storage-stats.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-cache-previews.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-cache-snapshots.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-site-web-appearance.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-frame-command-events.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-login-frame-isolation.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-video-playback-diagnostics.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-media-activation.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-media-recipes.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-experiment-migration.cjs"
 node "${HUAWEI_LOGIN_DIAGNOSTICS_TEST}"
+node "${REPO_ROOT}/scripts/check-aira-huawei-space-availability.cjs"
+node "${ACCOUNT_REFRESH_TEST}"
 node "${WEBDAV_LOCK_NULL_PLACEHOLDER_TEST}"
 node "${DIALOG_ACTION_LAYOUT_TEST}"
 node "${READING_PAGINATION_TEST}"
@@ -404,6 +451,11 @@ if [ ! -x "${SHORTCUT_STORE_HANDOFF_GUARD_SCRIPT}" ]; then
 fi
 
 "${SHORTCUT_STORE_HANDOFF_GUARD_SCRIPT}"
+node --test "${REPO_ROOT}/scripts/check-aira-desktop-shortcut-limit.cjs" || \
+  fail "Desktop shortcut quota checks failed."
+node --test "${REPO_ROOT}/scripts/check-aira-webapp-address.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-webapp-launch.cjs" || \
+  fail "Web app URL editing and launch checks failed."
 if [ ! -x "${APP_RECOMMENDATION_GUARD_SCRIPT}" ]; then
   fail "App Recommendation contract guard not executable: ${APP_RECOMMENDATION_GUARD_SCRIPT}"
 fi
@@ -435,6 +487,7 @@ for swipe_guard in \
   "${CLOSED_TAB_SESSION_RESTORE_GUARD_SCRIPT}" \
   "${HOME_FORWARD_RETURN_GUARD_SCRIPT}" \
   "${TABS_STACK_GUARD_SCRIPT}" \
+  "${TABS_OVERVIEW_ICONS_GUARD_SCRIPT}" \
   "${VERTICAL_TABS_CLOSE_GUARD_SCRIPT}" \
   "${RENDERER_RECOVERY_GUARD_SCRIPT}" \
   "${WEB_SWIPE_NAVIGATION_GUARD_SCRIPT}"; do
@@ -492,6 +545,8 @@ node "${SELECTION_SEARCH_GUARD_SCRIPT}" || \
   fail "Web selection search guard failed: ${SELECTION_SEARCH_GUARD_SCRIPT}"
 node "${INTERNATIONAL_DOMAIN_NAVIGATION_GUARD_SCRIPT}" || \
   fail "International domain navigation guard failed: ${INTERNATIONAL_DOMAIN_NAVIGATION_GUARD_SCRIPT}"
+node --test "${REPO_ROOT}/scripts/check-aira-web-app-link-block.cjs" || \
+  fail "Blocked web app link regression failed"
 node "${WEB_CONTEXT_MENU_GUARD_SCRIPT}" || \
   fail "Web context menu guard failed: ${WEB_CONTEXT_MENU_GUARD_SCRIPT}"
 
@@ -574,6 +629,10 @@ fi
 
 "${NODE_BIN}" "${SPLIT_TOOLBAR_FRAME_GUARD_SCRIPT}"
 "${NODE_BIN}" "${SPLIT_TOOLBAR_IMMERSION_FRAME_TEST}"
+"${NODE_BIN}" --test "${REPO_ROOT}/scripts/check-aira-viewport-transitions.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-top-scroll-transitions.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-top-window-transitions.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-top-immersion-motion.cjs"
 "${NODE_BIN}" "${TOOLBAR_SETTINGS_REFRESH_GUARD_SCRIPT}"
 "${NODE_BIN}" --test "${REPO_ROOT}/scripts/check-aira-window-title-drag.cjs"
 "${NODE_BIN}" "${REPO_ROOT}/scripts/check-aira-search-style-isolation.cjs"
@@ -588,9 +647,28 @@ AIRA_NODE_BIN="${NODE_BIN}" "${REPO_ROOT}/scripts/check-aira-downloads.sh"
   "${REPO_ROOT}/scripts/check-aira-adblock-cosmetic-discovery.cjs" \
   "${REPO_ROOT}/scripts/check-aira-adblock-popup.cjs" \
   "${REPO_ROOT}/scripts/check-aira-adblock-subscriptions.cjs"
+"${NODE_BIN}" --test "${REPO_ROOT}/scripts/check-aira-translation-bridge.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-translation-panel.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-translation-scheduling.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-translation-scroll.cjs"
+"${NODE_BIN}" --test "${REPO_ROOT}/scripts/check-aira-window-open-concurrency.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-popup-permission.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-site-popup-permission.cjs"
 "${NODE_BIN}" --test "${REPO_ROOT}/scripts/check-aira-adblock-startup.cjs" \
   "${REPO_ROOT}/scripts/check-aira-userscript-startup.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-userscript-deletion.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-userscript-dependencies.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-userscript-bindings.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-userscript-runtime-recovery.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-userscript-injection-cost.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-userscript-install-ownership.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-userscript-preview.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-userscript-code-document.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-userscript-code-syntax.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-userscript-editor-controls.cjs" \
+  "${REPO_ROOT}/scripts/check-aira-userscript-editor-input.cjs" \
   "${REPO_ROOT}/scripts/check-aira-userscript-lazy-sessions.cjs"
+"${NODE_BIN}" --test "${REPO_ROOT}/scripts/check-aira-network-request-lifecycle.cjs"
 "${NODE_BIN}" "${REPO_ROOT}/scripts/check-aira-video-cast-session.cjs"
 
 if [ ! -x "${IMMERSIVE_LIGHT_SENSE_GUARD_SCRIPT}" ]; then
@@ -846,12 +924,9 @@ if (!isOfficial) {
 writeJson(moduleConfigPath, moduleConfig);
 NODE
 
-  if [ "${DISTRIBUTION}" = "official" ]; then
-    mkdir -p "$(dirname "${AGCONNECT_RAWFILE}")"
-    cp "${AGCONNECT_SOURCE}" "${AGCONNECT_RAWFILE}"
-  else
-    rm -f "${AGCONNECT_RAWFILE}"
-  fi
+  # Account Kit and IAP use the app metadata above. The OAuth exchange belongs
+  # to the service; the private AGConnect input is build-time only.
+  rm -f "${AGCONNECT_RAWFILE}"
   echo "Distribution: ${DISTRIBUTION} (${EXPECTED_APP_NAME}, ${PACKAGE_BUNDLE_NAME})"
 }
 
@@ -1888,6 +1963,70 @@ if [ "${BUILD_VARIANT}" = "release" ]; then
   apply_release_source_pruning
 fi
 
+# Use a distinct versionCode for the control cohort so crash reports identify the build.
+case "${AIRA_MEDIA_VALIDATION_LIMIT:-1}" in
+  1) ;;
+  0)
+    media_flags_file="${PROJECT_DIR}/entry/src/main/ets/common/config/BuildVariantFlags.ets"
+    backup_release_file "${media_flags_file}"
+    "${NODE_BIN}" - "${media_flags_file}" <<'NODE'
+const fs = require('node:fs');
+const file = process.argv[2];
+const source = fs.readFileSync(file, 'utf8');
+const flag = 'export const AIRA_LIMIT_MEDIA_VALIDATION: boolean = true;';
+if (!source.includes(flag)) throw new Error('Missing default media validation limit flag');
+fs.writeFileSync(file, source.replace(flag, flag.replace('true', 'false')));
+NODE
+    echo "Media validation concurrency limit disabled for the control build."
+    ;;
+  *) fail "AIRA_MEDIA_VALIDATION_LIMIT must be 0 or 1." ;;
+esac
+
+# Use a single diagnostic build mode so discovery and playback can be tested independently.
+# The existing source backup restores the default even when compilation fails.
+case "${AIRA_MEDIA_FEATURES:-1}" in
+  1) ;;
+  0|discovery|takeover)
+    [ "${BUILD_VARIANT}" = "default" ] || fail "Media isolation is only available in default diagnostic builds."
+    media_flags_file="${PROJECT_DIR}/entry/src/main/ets/common/config/BuildVariantFlags.ets"
+    backup_release_file "${media_flags_file}"
+    "${NODE_BIN}" - "${media_flags_file}" "${AIRA_MEDIA_FEATURES}" <<'NODE'
+const fs = require('node:fs');
+const [file, mode] = process.argv.slice(2);
+let source = fs.readFileSync(file, 'utf8');
+for (const [name, enabled] of [['MEDIA_DISCOVERY', mode === 'discovery'], ['VIDEO_TAKEOVER', mode === 'takeover']]) {
+  const flag = `export const AIRA_${name}_ENABLED: boolean = true;`;
+  if (!source.includes(flag)) throw new Error('Missing default flag: ' + name);
+  if (!enabled) source = source.replace(flag, flag.replace('true', 'false'));
+  console.log(name + ' enabled: ' + enabled);
+}
+fs.writeFileSync(file, source);
+NODE
+    ;;
+  *) fail "AIRA_MEDIA_FEATURES must be 0, 1, discovery or takeover." ;;
+esac
+
+case "${AIRA_NATIVE_WEB_CHECK:-0}" in
+  0) ;;
+  1)
+    [ "${BUILD_VARIANT}" = "default" ] && [ "${DISTRIBUTION}" = "official" ] &&
+      [ "${BUILD_PACKAGE_FORMAT}" = "hap" ] && [ "${DEFAULT_SIGNING_CONFIG_NAME}" = "debug" ] ||
+      fail "Native Web comparison requires an official debug HAP."
+    check_flags_file="${PROJECT_DIR}/entry/src/main/ets/common/config/BuildVariantFlags.ets"
+    backup_release_file "${check_flags_file}"
+    "${NODE_BIN}" - "${check_flags_file}" <<'NODE'
+const fs = require('node:fs');
+const file = process.argv[2];
+const source = fs.readFileSync(file, 'utf8');
+const flag = 'export const AIRA_NATIVE_WEB_CHECK: boolean = false;';
+if (!source.includes(flag)) throw new Error('Native Web comparison must stay disabled by default.');
+fs.writeFileSync(file, source.replace(flag, flag.replace('false', 'true')));
+NODE
+    echo "Native Web check enabled for this debug HAP."
+    ;;
+  *) fail "AIRA_NATIVE_WEB_CHECK must be 0 or 1." ;;
+esac
+
 case "${AIRA_SYNC_DIAGNOSTICS:-0}" in
   0|1) ;;
   *) fail "AIRA_SYNC_DIAGNOSTICS must be 0 or 1." ;;
@@ -2054,6 +2193,7 @@ if [ "${BUILD_VARIANT}" = "release" ]; then
   BOOKMARK_LAYOUT_BUILD_MODE="release"
 fi
 "${NODE_BIN}" "${REPO_ROOT}/scripts/check-aira-bookmark-layout-reactivity.cjs" "${BOOKMARK_LAYOUT_BUILD_MODE}"
+"${NODE_BIN}" "${REPO_ROOT}/scripts/check-aira-home-wallpaper-reactivity.cjs" "${BOOKMARK_LAYOUT_BUILD_MODE}"
 "${NODE_BIN}" "${REPO_ROOT}/scripts/check-aira-vertical-tabs-input-route.cjs" "${BOOKMARK_LAYOUT_BUILD_MODE}"
 "${NODE_BIN}" "${RENDERER_RECOVERY_GUARD_SCRIPT}" "${BOOKMARK_LAYOUT_BUILD_MODE}"
 

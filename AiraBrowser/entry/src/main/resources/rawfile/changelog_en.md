@@ -1,5 +1,111 @@
 # Changelog
 
+## 4.9.30 (1000624)
+
+2026-12-30
+
+If your self-hosted server rejects your credentials, you can now pair again without reinstalling Aira.
+
+- Tap “Pair again” in the sync error dialog and enter the server’s current pairing code to renew your device credentials.
+- If you rebuilt the server at the same address, confirm the new instance to pair with it. Your local data stays on the device. Turn sync back on in Sync settings when you’re ready.
+
+## 4.9.29 (1000623)
+
+2026-12-30
+
+The floating toolbar now moves more smoothly as you scroll through a page.
+
+- Reduced flicker in the glass background when the bottom toolbar reappears after sliding fully out of view.
+
+## 4.9.28 (1000622)
+
+2026-12-28
+
+Downloads save more reliably, and switching between tabs feels smoother even with many tabs open.
+
+- Downloads now save to your chosen folder. If a file fails to save, you can retry from the downloads list.
+- Share several downloaded files at once. Press Back to leave selection mode.
+- Opening the page sharing panel automatically copies the URL to your clipboard.
+- You can add an “Exit Browser” button to the toolbar. The floating toolbar’s glass effect is steadier when you drag or collapse it.
+- On supported devices, you can turn on “Highest-quality immersive lighting” in Settings under Laboratory.
+- The private browsing home page no longer displays a watermark.
+
+## 4.9.25 (1000619)
+
+2026-12-25
+
+The toolbar can now match the page color, and long pages scroll more smoothly during translation.
+
+- In light mode, the split toolbar and search dock match the top of the page by default. Text and icons adjust for contrast. You can turn this off in toolbar settings.
+- The floating toolbar, tab overview, and video controls have a new glass look. Buttons are easier to tap near the edges.
+- Touch and hold a bookmark, then drag it to reorder your list.
+- Select multiple videos in resource discovery to copy their links or download them together.
+- Switching between Bing and custom wallpapers now updates the home page immediately.
+- The membership page lists the apps and benefits included in Kitapp One. You can also choose a monthly or annual Aira Pro subscription.
+
+## 4.9.22 (1000616)
+
+2026-12-24
+
+You can now manage pop-ups by site, choose where web apps open, and edit user scripts more easily.
+
+- When Aira blocks a pop-up, you can allow it once or choose to always allow or block pop-ups from that site.
+- Change or reset the URL a web app opens the next time you launch it from the home screen.
+- Search your script, jump to a line, and review your changes before saving.
+
+## 4.9.20 (1000614)
+
+2026-12-22
+
+You now have more control over dark mode and a clearer view of cache usage.
+
+- If colors look wrong on a website, you can turn off forced dark mode for that site.
+- See how much space each cache uses and compare storage before and after cleanup. Aira keeps the files needed to restore your tabs.
+- When you reach the home screen shortcut limit, Aira shows the number if your device provides it.
+
+## 4.9.15 (1000608)
+
+2026-12-18
+
+Pages scroll more smoothly, especially while Aira syncs your data.
+
+- Sign-in and verification work more reliably on some websites.
+- You can use the media sniffer and video takeover independently. Tap “Deep scan” to find more media on a page.
+- If a sync is interrupted, Aira picks up pending changes the next time it syncs.
+- Huawei Cloud Space syncs new visits faster once your history reaches 10,000 visits.
+
+## 4.9.14 (1000606)
+
+2026-12-16
+
+This update improves Huawei Cloud Space sync, search suggestions, and window dragging on desktop.
+
+- When Huawei Cloud Space is temporarily unavailable, Aira keeps your pending bookmark changes and retries automatically.
+- If bookmark sync fails, you can see what to do next and copy the error details.
+- On phones, search suggestions have more space above and on both sides, with less space between rows.
+- In desktop mode, maximized windows follow the pointer more closely when you drag down from an empty area of the tab bar.
+
+## 4.9.13 (1000605)
+
+2026-12-10
+
+This update improves browsing on complex pages and navigating back.
+
+- Pages with many images or videos do less work while loading.
+- If a site redirects you to the page you just left, press Back again to skip that redirect.
+- Switching between monthly, yearly, and lifetime plans in the Aira Pro upgrade sheet now updates the selection highlight and agreement text.
+
+## 4.9.12 (1000602)
+
+2026-12-07
+
+This update improves site icon loading and browsing on large screens.
+
+- Site icons load in batches when you open several pages at once, reducing simultaneous network requests.
+- Export network diagnostics from Settings → About Aira → Show more to help investigate crashes.
+- In desktop mode, right-click a web image and choose Save as.
+- Fixed layout issues in the large-screen bookmarks bar and the Clear browsing data dialog.
+
 ## 3.9.9 (1000595)
 
 2026-11-23

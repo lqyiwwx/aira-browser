@@ -39,8 +39,8 @@ LARGE_SCREEN_TAB_SNAPSHOT_ADAPTER_REL="AiraBrowser/entry/src/main/ets/core/brows
 LARGE_SCREEN_TAB_SNAPSHOT_ADAPTER="${REPO_ROOT}/${LARGE_SCREEN_TAB_SNAPSHOT_ADAPTER_REL}"
 LARGE_SCREEN_NAV_TOOLBAR_REL="AiraBrowser/entry/src/main/ets/app/components/browser/BrowserLargeScreenNavigationToolbarSurface.ets"
 LARGE_SCREEN_NAV_TOOLBAR="${REPO_ROOT}/${LARGE_SCREEN_NAV_TOOLBAR_REL}"
-LARGE_SCREEN_PRIMARY_SURFACE_REL="AiraBrowser/entry/src/main/ets/app/components/browser/BrowserLargeScreenPrimarySurface.ets"
-LARGE_SCREEN_PRIMARY_SURFACE="${REPO_ROOT}/${LARGE_SCREEN_PRIMARY_SURFACE_REL}"
+PRIMARY_SURFACE_LAYOUT_REL="AiraBrowser/entry/src/main/ets/app/components/browser/BrowserPrimarySurfaceLayout.ets"
+PRIMARY_SURFACE_LAYOUT="${REPO_ROOT}/${PRIMARY_SURFACE_LAYOUT_REL}"
 SHELL_PRIMARY_SURFACE_HOST_REL="AiraBrowser/entry/src/main/ets/app/components/browser/BrowserShellPrimarySurfaceHost.ets"
 SHELL_PRIMARY_SURFACE_HOST="${REPO_ROOT}/${SHELL_PRIMARY_SURFACE_HOST_REL}"
 NATIVE_VIDEO_FULLSCREEN_WINDOW_SERVICE_REL="AiraBrowser/entry/src/main/ets/services/video/NativeVideoFullscreenWindowService.ets"
@@ -688,6 +688,7 @@ read_numeric_constant() {
 
 check_search_list_geometry_invariants() {
   local row_height
+  local single_column_row_height
   local content_frame_height
   local clip_gap
   local external_strip_height
@@ -695,6 +696,7 @@ check_search_list_geometry_invariants() {
   local external_action_size
   local external_item_center_pitch
   row_height="$(read_numeric_constant "${SEARCH_LIST_LAYOUT_VIEW_MODEL}" "BROWSER_SEARCH_LIST_DEFAULT_ROW_HEIGHT")"
+  single_column_row_height="$(read_numeric_constant "${SEARCH_LIST_LAYOUT_VIEW_MODEL}" "BROWSER_SEARCH_LIST_SINGLE_COLUMN_ROW_HEIGHT")"
   content_frame_height="$(read_numeric_constant "${SEARCH_LIST_LAYOUT_VIEW_MODEL}" "BROWSER_SEARCH_LIST_ROW_CONTENT_FRAME_HEIGHT")"
   clip_gap="$(read_numeric_constant "${SEARCH_LIST_LAYOUT_VIEW_MODEL}" "BROWSER_SEARCH_LIST_SCROLL_CLIP_SAFETY_GAP")"
   external_strip_height="$(read_numeric_constant "${SEARCH_LIST_LAYOUT_VIEW_MODEL}" "BROWSER_SEARCH_LIST_EXTERNAL_STRIP_HEIGHT")"
@@ -703,16 +705,16 @@ check_search_list_geometry_invariants() {
   external_item_center_pitch="$(read_numeric_constant "${SEARCH_LIST_LAYOUT_VIEW_MODEL}" \
     "BROWSER_SEARCH_LIST_EXTERNAL_ITEM_CENTER_PITCH")"
 
-  if [ -z "${row_height}" ] || [ -z "${content_frame_height}" ] || [ -z "${clip_gap}" ] || \
+  if [ -z "${row_height}" ] || [ -z "${single_column_row_height}" ] || [ -z "${content_frame_height}" ] || [ -z "${clip_gap}" ] || \
     [ -z "${external_strip_height}" ] || [ -z "${external_item_width}" ] || \
     [ -z "${external_action_size}" ] || [ -z "${external_item_center_pitch}" ]; then
     report_failure "${SEARCH_LIST_LAYOUT_VIEW_MODEL_REL} must declare numeric row, content-frame, clip-gap, and external-strip invariants."
     return
   fi
-  if [ "${row_height}" -ne 54 ] || [ "${content_frame_height}" -ne 36 ]; then
-    report_failure "${SEARCH_LIST_LAYOUT_VIEW_MODEL_REL} regular rows must keep a 54vp touch frame with one 36vp visible-content frame."
+  if [ "${single_column_row_height}" -ne 48 ] || [ "${row_height}" -ne 54 ] || [ "${content_frame_height}" -ne 36 ]; then
+    report_failure "${SEARCH_LIST_LAYOUT_VIEW_MODEL_REL} floating search rows need a 48vp single-column or 54vp multi-column touch frame with 36vp visible content."
   fi
-  if [ "${content_frame_height}" -ge "${row_height}" ]; then
+  if [ "${content_frame_height}" -ge "${row_height}" ] || [ "${content_frame_height}" -ge "${single_column_row_height}" ]; then
     report_failure "${SEARCH_LIST_LAYOUT_VIEW_MODEL_REL} visible content must retain bottom-placement headroom inside the touch row."
   fi
   if [ "${clip_gap}" -le 0 ]; then
@@ -755,7 +757,7 @@ check_file_contains_rule "${WEB_VIEWPORT_COORDINATOR}" "${WEB_VIEWPORT_COORDINAT
   'resolveLayerLayout' \
   "Web viewport layer geometry must stay centralized in BrowserWebViewportCoordinator."
 check_file_contains_rule "${WEB_VIEWPORT_COORDINATOR}" "${WEB_VIEWPORT_COORDINATOR_REL}" \
-  'resolveVisibleTopChromeInset' \
+  'resolveSplitToolbarWebReserve\(' \
   "Web viewport conditional occupied top-chrome height must stay centralized in BrowserWebViewportCoordinator."
 check_file_contains_rule "${SHELL_PAGE}" "${SHELL_PAGE_REL}" \
   '@State webViewportPresentation: BrowserWebViewportPresentationState' \
@@ -1083,12 +1085,12 @@ check_file_contains_rule "${BOTTOM_CHROME_PRESENTATION_VIEW_MODEL}" "${BOTTOM_CH
 check_file_contains_rule "${BOTTOM_CHROME_PRESENTATION_VIEW_MODEL}" "${BOTTOM_CHROME_PRESENTATION_VIEW_MODEL_REL}" \
   'BROWSER_BOTTOM_CHROME_COMPACT_HEIGHT: number = 32' \
   "Scroll-Compact must keep the refined 32vp capsule height."
-check_file_contains_rule "${BOTTOM_CHROME_PRESENTATION_VIEW_MODEL}" "${BOTTOM_CHROME_PRESENTATION_VIEW_MODEL_REL}" \
-  'BROWSER_BOTTOM_CHROME_COMPACT_TRANSLATE_Y: number =' \
-  "Scroll-Compact must lift the 32vp capsule clear of the 48vp rail's bottom edge."
-check_file_contains_rule "${BOTTOM_CHROME_PRESENTATION_VIEW_MODEL}" "${BOTTOM_CHROME_PRESENTATION_VIEW_MODEL_REL}" \
-  'BROWSER_BOTTOM_CHROME_COMPACT_FLOATING_SURFACE_TRANSLATE_Y: number = 16' \
-  "Scroll-Compact must translate the floating surface with the refined capsule."
+check_file_contains_rule "${BOTTOM_ADDRESS_PANEL_METRICS}" "${BOTTOM_ADDRESS_PANEL_METRICS_REL}" \
+  'BROWSER_BOTTOM_CHROME_LAYOUT_HEIGHT: number = BROWSER_BOTTOM_CHROME_RENDER_HEIGHT \+ 12' \
+  "Scroll-Compact must reserve the capsule's 12vp lower edge in the fixed toolbar layout."
+check_file_not_contains_rule "${BOTTOM_CHROME_PRESENTATION_VIEW_MODEL}" "${BOTTOM_CHROME_PRESENTATION_VIEW_MODEL_REL}" \
+  'floatingSurfaceTranslateY|COMPACT_TRANSLATE_Y' \
+  "Scroll-Compact must leave the native glass surfaces at fixed positions during the fade."
 check_file_contains_rule "${BOTTOM_CHROME_PRESENTATION_VIEW_MODEL}" "${BOTTOM_CHROME_PRESENTATION_VIEW_MODEL_REL}" \
   'BROWSER_BOTTOM_CHROME_COMPACT_DISPLAY_SCALE: number = 14 / 15' \
   "Scroll-Compact must reduce display text visually without animating paragraph metrics."
@@ -1151,12 +1153,12 @@ check_file_contains_rule "${BOTTOM_ADDRESS_PANEL}" "${BOTTOM_ADDRESS_PANEL_REL}"
   'right: BROWSER_BOTTOM_ADDRESS_INPUT_SELECTION_HANDLE_INSET' \
   "Bottom Chrome TextInput must keep the trailing selection handle inside its clipped viewport."
 check_file_contains_rule "${BOTTOM_ADDRESS_PANEL}" "${BOTTOM_ADDRESS_PANEL_REL}" \
-  'floatingHeaderPresentationTranslateY: this.liveBottomChromePresentation.floatingSurfaceTranslateY' \
-  "Bottom Address Panel must forward presentation-owned floating Header translation instead of overflowing the capsule rail."
-check_file_contains_rule "${REPO_ROOT}/AiraBrowser/entry/src/main/ets/app/components/browser/BrowserDetentBottomPanel.ets" \
+  'BROWSER_BOTTOM_CHROME_LAYOUT_HEIGHT - this.resolveFloatingHeaderInteractionHeight\(\)' \
+  "Bottom Address Panel must position the response region at the same bottom edge as the capsule."
+check_file_not_contains_rule "${REPO_ROOT}/AiraBrowser/entry/src/main/ets/app/components/browser/BrowserDetentBottomPanel.ets" \
   "AiraBrowser/entry/src/main/ets/app/components/browser/BrowserDetentBottomPanel.ets" \
-  'this\.floatingHostResizeTranslateY \+ this\.floatingHeaderPresentationTranslateY' \
-  "Floating Header shadow and interaction surface must move with the Scroll-Compact host translation."
+  'floatingHeaderPresentationTranslateY' \
+  "Scrolling must not spring the shared glass host while its two rails are fading."
 check_file_contains_rule "${BOTTOM_CHROME_PRESENTATION_VIEW_MODEL}" "${BOTTOM_CHROME_PRESENTATION_VIEW_MODEL_REL}" \
   "new BrowserBottomChromeTapIntent\('dispatch-header-action', 'bottomChromeRestore'\)" \
   "Compact center tap must restore the default toolbar instead of activating editing."
@@ -1316,7 +1318,7 @@ if ! awk '
 fi
 check_file_contains_rule "${SEARCH_SUGGESTIONS_PANEL}" "${SEARCH_SUGGESTIONS_PANEL_REL}" \
   '\.alignItems\(VerticalAlign\.Bottom\)' \
-  "the shared visible-content frame must stay bottom-aligned inside the 54vp touch row."
+  "the shared visible-content frame must stay bottom-aligned inside each touch row."
 check_file_not_contains_rule "${SEARCH_SUGGESTIONS_PANEL}" "${SEARCH_SUGGESTIONS_PANEL_REL}" \
   'BrowserSearchListRowContentAlignment|regularRowContentAlignment|rowContentAlignment' \
   "the legacy split alignment path must not return."
@@ -2876,14 +2878,20 @@ check_file_not_contains_rule "${MEDIA_DISCOVERY_COORDINATOR}" "${MEDIA_DISCOVERY
   'BrowserYoutubeTakeoverCoordinator|youtube(Profile)?Shadow|scheduleYoutube|observeYoutube|youtube_progressive|youtube_adaptive' \
   "Media Discovery must not restore the legacy YouTube authority or its shadow migration path."
 check_file_contains_rule "${MEDIA_DISCOVERY_COORDINATOR}" "${MEDIA_DISCOVERY_COORDINATOR_REL}" \
-  'acceptScheduledProfileAcquisitionReport' \
-  "Media Discovery must accept current scheduled Profile reports through its production acquisition path."
+  'await this\.runProfileAcquisition\(' \
+  "Manual deep scans must await site Profile reports before the scan ends."
 check_file_contains_rule "${MEDIA_DISCOVERY_COORDINATOR}" "${MEDIA_DISCOVERY_COORDINATOR_REL}" \
   'projectProfileAcquisitionReport' \
   "Media Discovery must project Profile reports through the shared site-neutral Media Signal seam."
 check_file_contains_rule "${MEDIA_DISCOVERY_COORDINATOR}" "${MEDIA_DISCOVERY_COORDINATOR_REL}" \
-  'bumpValidationGeneration\(input\.capture\.tabId\)' \
-  "Media Discovery must invalidate prior-route candidate validation when a semantic route advances."
+  'this\.evidence\.bindRouteInvalidation.*this\.clearResourceWork\(tabId\)' \
+  "A route advance must invalidate the old scan and validation queue."
+check_file_contains_rule "${MEDIA_DISCOVERY_COORDINATOR}" "${MEDIA_DISCOVERY_COORDINATOR_REL}" \
+  'this\.discardQueuedValidations\(tabId\)' \
+  "Discovery must drop queued candidate validation after resource work is cancelled."
+check_file_not_contains_rule "${MEDIA_RUNTIME_OBSERVATION_COORDINATOR}" "${MEDIA_RUNTIME_OBSERVATION_COORDINATOR_REL}" \
+  'BrowserMediaDiscoveryCoordinator|BrowserMediaProbeBridge|runDeepProbe|runResourceDomScan' \
+  "Player observation only accesses playback evidence. It cannot invoke discovery."
 check_file_contains_rule "${MEDIA_EVIDENCE_GRAPH}" "${MEDIA_EVIDENCE_GRAPH_REL}" \
   'state\.store\.clearTab\(state\.scope\.tabId\)' \
   "Media Evidence route epochs must clear route-scoped Resource candidates without site identity."
@@ -2896,29 +2904,15 @@ check_file_not_contains_rule "${MEDIA_CANDIDATE_MODELS}" "${MEDIA_CANDIDATE_MODE
 check_file_not_contains_rule "${PROFILE_ACQUISITION_RECIPE_SERVICE}" "${PROFILE_ACQUISITION_RECIPE_SERVICE_REL}" \
   'VideoCompatibilityAcquisitionShadowComparator|legacy_shadow' \
   "The YouTube Recipe must not restore its removed legacy shadow comparator."
-check_file_contains_rule "${YOUTUBE_EXTRACTOR_SERVICE}" "${YOUTUBE_EXTRACTOR_SERVICE_REL}" \
-  'suppressDiagnostics: boolean' \
-  "YouTube Extractor must require the caller's diagnostic-suppression fact without disabling extraction."
-check_file_contains_rule "${YOUTUBE_EXTRACTOR_SERVICE}" "${YOUTUBE_EXTRACTOR_SERVICE_REL}" \
-  'fetchPlan\(probe, pageUrl, videoId, suppressDiagnostics\)' \
-  "YouTube Extractor must propagate diagnostic suppression into Innertube fallback."
-youtube_extractor_hilog_count="$(grep -Ec 'hilog\.(debug|info|warn|error|fatal)' \
-  "${YOUTUBE_EXTRACTOR_SERVICE}" || true)"
-youtube_extractor_diagnostic_guard_count="$(grep -Ec 'this\.runDiagnostics\(suppressDiagnostics' \
-  "${YOUTUBE_EXTRACTOR_SERVICE}" || true)"
-if [ "${youtube_extractor_hilog_count}" -ne "${youtube_extractor_diagnostic_guard_count}" ]; then
-  report_failure "${YOUTUBE_EXTRACTOR_SERVICE_REL} must route every diagnostic write through private-session suppression."
+if [ -e "${YOUTUBE_INNERTUBE_PLAYER_SERVICE}" ]; then
+  report_failure "${YOUTUBE_INNERTUBE_PLAYER_SERVICE_REL} must stay deleted. Resource scans read existing page data only."
 fi
-check_file_contains_rule "${YOUTUBE_INNERTUBE_PLAYER_SERVICE}" "${YOUTUBE_INNERTUBE_PLAYER_SERVICE_REL}" \
-  'suppressDiagnostics: boolean' \
-  "YouTube Innertube must require diagnostic suppression through its request/proxy chain."
-youtube_innertube_hilog_count="$(grep -Ec 'hilog\.(debug|info|warn|error|fatal)' \
-  "${YOUTUBE_INNERTUBE_PLAYER_SERVICE}" || true)"
-youtube_innertube_diagnostic_guard_count="$(grep -Ec 'this\.runDiagnostics\(suppressDiagnostics' \
-  "${YOUTUBE_INNERTUBE_PLAYER_SERVICE}" || true)"
-if [ "${youtube_innertube_hilog_count}" -ne "${youtube_innertube_diagnostic_guard_count}" ]; then
-  report_failure "${YOUTUBE_INNERTUBE_PLAYER_SERVICE_REL} must route every player/proxy diagnostic through private-session suppression."
-fi
+check_file_not_contains_rule "${YOUTUBE_EXTRACTOR_SERVICE}" "${YOUTUBE_EXTRACTOR_SERVICE_REL}" \
+  'hilog|console\.|fetchPlan\(|@kit.NetworkKit|YoutubeInnertube|AiraSystemHttpRequest' \
+  "YouTube extraction must not log private page data or initiate network requests."
+check_file_not_contains_rule "${PROFILE_ACQUISITION_RECIPE_SERVICE}" "${PROFILE_ACQUISITION_RECIPE_SERVICE_REL}" \
+  'XMLHttpRequest|fetch\(|setInterval\(|setTimeout\(|schedulePageProbe|observeIntercept\(|hilog\.' \
+  "Site recipes must be one-shot document reads without private diagnostics, network hooks or timers."
 check_file_contains_rule "${ARK_WEB_MEDIA_TAKEOVER_COORDINATOR}" "${ARK_WEB_MEDIA_TAKEOVER_COORDINATOR_REL}" \
   'if \(!input\.suppressDiagnostics\)' \
   "ArkWeb media observation must suppress diagnostics without disabling private-session takeover."
@@ -2955,12 +2949,15 @@ check_file_contains_rule "${MEDIA_DISCOVERY_COORDINATOR}" "${MEDIA_DISCOVERY_COO
 check_file_not_contains_rule "${MEDIA_DISCOVERY_COORDINATOR}" "${MEDIA_DISCOVERY_COORDINATOR_REL}" \
   'if \(!input\.runtime\.privateMode\)' \
   "Media Discovery must not turn the private diagnostic fact into a capability gate."
-check_file_not_contains_rule "${MEDIA_PROBE_SCHEDULER}" "${MEDIA_PROBE_SCHEDULER_REL}" \
-  'plan\.reason|reason: string,' \
-  "Media probe scheduling must not carry diagnostics-only plan reasons."
+if [ -e "${MEDIA_PROBE_SCHEDULER}" ]; then
+  report_failure "${MEDIA_PROBE_SCHEDULER_REL} must stay deleted. Deep scans require an explicit resource panel action."
+fi
+check_file_not_contains_rule "${MEDIA_DISCOVERY_COORDINATOR}" "${MEDIA_DISCOVERY_COORDINATOR_REL}" \
+  'scheduleDeepProbes|runPageEndProbes|runTakeoverLaunchProbe|scheduleSpaRouteProbe|scheduleProfileAcquisition|webVideoTakeoverEnabled' \
+  "Discovery must be independent of takeover, page lifecycle and timers."
 check_file_not_contains_rule "${MEDIA_PROBE_POLICY_SERVICE}" "${MEDIA_PROBE_POLICY_SERVICE_REL}" \
-  'interface MediaDeepProbePlan extends MediaProbeDecision|enabledDeepProbePlan\([^)]*reason|disabledDeepProbePlan\(reason' \
-  "Media deep-probe plans must contain only execution policy, not removed diagnostic metadata."
+  'webVideoTakeoverEnabled|automaticDiscoveryEnabled|MediaDeepProbePlan|takeover_launch' \
+  "The player preference must never authorize resource discovery."
 check_file_not_contains_rule "${SHELL_PAGE}" "${SHELL_PAGE_REL}" \
   'browserPageChromeThemeProbeHost|applyTabPageChromeThemeSnapshot|applyTabPageChromeVisualTopColor|sampleTabPageChromeVisualTopColor' \
   "BrowserShellPage must not regain Page Chrome Theme application policy or async sample-result choreography."
@@ -2981,8 +2978,8 @@ check_file_contains_rule "${WEB_TOP_IMMERSION_SESSION_COORDINATOR}" \
   "Web Top Immersion must read current status-bar visibility in its facts snapshot."
 check_file_contains_rule "${WEB_TOP_IMMERSION_SESSION_COORDINATOR}" \
   "${WEB_TOP_IMMERSION_SESSION_COORDINATOR_REL}" \
-  'resolveVisibleTopInsetPx: \(\) => number;' \
-  "Web Top Immersion must resolve the stable visible inset lazily outside the scroll facts path."
+  'applyPresentation: \(visible: boolean, source: string, animationDurationMs: number\) => void;' \
+  "Web Top Immersion must only project visibility and motion. Web viewport owns the geometry."
 check_file_contains_rule "${WEB_TOP_IMMERSION_SESSION_COORDINATOR}" \
   "${WEB_TOP_IMMERSION_SESSION_COORDINATOR_REL}" \
   'refreshVisibleInset\(source: string\): void' \
@@ -5223,14 +5220,14 @@ check_file_contains_rule "${LARGE_SCREEN_NAV_TOOLBAR}" "${LARGE_SCREEN_NAV_TOOLB
 check_file_contains_rule "${SHELL_PRIMARY_SURFACE_HOST}" "${SHELL_PRIMARY_SURFACE_HOST_REL}" \
   'webFullscreenActive: this\.largeScreenWebFullscreenActive' \
   "must forward the Web fullscreen flag into the Large-Screen surface so its chrome can collapse."
-check_file_contains_rule "${LARGE_SCREEN_PRIMARY_SURFACE}" "${LARGE_SCREEN_PRIMARY_SURFACE_REL}" \
+check_file_contains_rule "${PRIMARY_SURFACE_LAYOUT}" "${PRIMARY_SURFACE_LAYOUT_REL}" \
   'webFullscreenActive: boolean = false' \
   "Large-Screen surface must accept the Web fullscreen flag that hides its own chrome."
-check_file_contains_rule "${LARGE_SCREEN_PRIMARY_SURFACE}" "${LARGE_SCREEN_PRIMARY_SURFACE_REL}" \
-  'if \(!this\.nativeVideoTakeoverActive && !this\.webFullscreenActive\) \{' \
+check_file_contains_rule "${PRIMARY_SURFACE_LAYOUT}" "${PRIMARY_SURFACE_LAYOUT_REL}" \
+  'if \(this\.largeScreenActive && !this\.nativeVideoTakeoverActive && !this\.webFullscreenActive\) \{' \
   "Large-Screen top chrome must collapse for Web/video fullscreen, matching the phone shell's immersion path."
-check_file_contains_rule "${LARGE_SCREEN_PRIMARY_SURFACE}" "${LARGE_SCREEN_PRIMARY_SURFACE_REL}" \
-  'if \(this\.nativeVideoTakeoverActive \|\| this\.webFullscreenActive\) \{' \
+check_file_contains_rule "${PRIMARY_SURFACE_LAYOUT}" "${PRIMARY_SURFACE_LAYOUT_REL}" \
+  'if \(!this\.largeScreenActive \|\| this\.nativeVideoTakeoverActive \|\| this\.webFullscreenActive\) \{' \
   "Large-Screen side panel and bottom status must stay hidden during Web/video fullscreen."
 check_file_contains_rule "${NATIVE_VIDEO_FULLSCREEN_WINDOW_SERVICE}" "${NATIVE_VIDEO_FULLSCREEN_WINDOW_SERVICE_REL}" \
   'await this\.applyPreferredOrientation\(mainWindow, orientation\);' \

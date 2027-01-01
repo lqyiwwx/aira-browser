@@ -43,12 +43,17 @@ export interface WebWindowOpenAction {
   title: string;
 }
 
-export interface WebFileSelectorPlan {
-  type: 'save' | 'select' | 'folder_unsupported';
+interface WebFileSavePlan {
+  type: 'save';
   suggestedName: string;
-  maxSelectNumber: number;
   suffixFilters: string[];
 }
+
+interface WebUnsupportedFolderSelectorPlan {
+  type: 'folder_unsupported';
+}
+
+export type WebFileSelectorPlan = WebFileSavePlan | WebUnsupportedFolderSelectorPlan;
 
 export interface WebHttpAuthDialogModel {
   host: string;
@@ -208,15 +213,10 @@ export class WebRuntimeBridge {
   }
 
   buildWindowOpenAction(targetUrl: string, isAlert: boolean): WebWindowOpenAction {
-    const trimmedUrl = targetUrl.trim();
-    if (trimmedUrl.length === 0) {
-      return {
-        type: 'ignore',
-        targetUrl: '',
-        helperMessage: resolveAppResourceText($r('app.string.web_runtime_no_address')),
-        title: ''
-      };
-    }
+    // A page can create a blank child first and populate it via the returned window.
+    // Keep the original ArkWeb event for the controller handoff.
+    const address = targetUrl.trim();
+    const trimmedUrl = address.length === 0 ? 'about:blank' : address;
 
     if (!this.canLoadInWebView(trimmedUrl)) {
       return {
@@ -237,30 +237,20 @@ export class WebRuntimeBridge {
     };
   }
 
-  buildFileSelectorPlan(fileSelector: FileSelectorParam): WebFileSelectorPlan {
+  buildFileSelectorPlan(fileSelector: FileSelectorParam): WebFileSelectorPlan | undefined {
     const mode = fileSelector.getMode();
-    if (mode === FileSelectorMode.FileSaveMode) {
-      return {
-        type: 'save',
-        suggestedName: this.resolveWebFileSuggestedName(fileSelector),
-        maxSelectNumber: 1,
-        suffixFilters: this.resolveWebFileSuffixFilters(fileSelector)
-      };
+    if (mode === FileSelectorMode.FileOpenFolderMode) {
+      return { type: 'folder_unsupported' };
     }
 
-    if (mode === FileSelectorMode.FileOpenFolderMode) {
-      return {
-        type: 'folder_unsupported',
-        suggestedName: '',
-        maxSelectNumber: 0,
-        suffixFilters: []
-      };
+    // The accept filter describes eligible files. ArkWeb chooses the upload source with the user.
+    if (mode !== FileSelectorMode.FileSaveMode) {
+      return undefined;
     }
 
     return {
-      type: 'select',
-      suggestedName: '',
-      maxSelectNumber: mode === FileSelectorMode.FileOpenMultipleMode ? 100 : 1,
+      type: 'save',
+      suggestedName: this.resolveWebFileSuggestedName(fileSelector),
       suffixFilters: this.resolveWebFileSuffixFilters(fileSelector)
     };
   }
@@ -314,11 +304,12 @@ export class WebRuntimeBridge {
     return title.length > 0 ? title : `aira-upload-${Date.now()}`;
   }
 
-  private resolveWebFileSuffixFilters(fileSelector: FileSelectorParam): Array<string> {
-    const acceptTypes = fileSelector.getAcceptType()
-      .map((item: string) => item.trim().toLowerCase())
+  private resolveWebFileSuffixFilters(fileSelector: FileSelectorParam): string[] {
+    const acceptTypes = fileSelector.getAcceptType().join(',').toLowerCase().split(',')
+      .map((item: string) => item.trim())
       .filter((item: string) => item.length > 0);
-    if (acceptTypes.length === 0 || acceptTypes.includes('*/*') || acceptTypes.includes('*')) {
+    if (acceptTypes.length === 0 || acceptTypes.includes('*/*') || acceptTypes.includes('*') ||
+      acceptTypes.includes('.*')) {
       return [];
     }
 

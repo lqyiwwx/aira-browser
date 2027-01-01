@@ -9,8 +9,6 @@ import {
   VIDEO_ACTION_TOOLBAR_WIDTH
 } from '../../../core/browser/media/BrowserVideoActionToolbarLayout';
 import { BROWSER_THEME_STORAGE_RESOLVED_MODE_KEY } from '../../../core/theme/BrowserThemeStorageKeys';
-import { HdsImmersiveMaterialSurface } from '../common/HdsImmersiveMaterialSurface';
-import { isHdsMaterialAvailable } from '../common/HdsImmersiveMaterialTokens';
 import { AiraIcon } from '../common/AiraIcon';
 import { BrowserFloatingGlassMaterialSurface } from './BrowserFloatingGlassMaterialSurface';
 import { resolveBrowserFloatingGlassMaterialTintForMode } from './BrowserFloatingGlassMaterialTokens';
@@ -24,42 +22,36 @@ struct BrowserVideoActionGlassButton {
   onPress: () => void = (): void => {};
 
   build() {
-    Stack({ alignContent: Alignment.Center }) {
-      if (isHdsMaterialAvailable()) {
-        HdsImmersiveMaterialSurface({
-          plateWidth: VIDEO_ACTION_BUTTON_SIZE,
-          plateHeight: VIDEO_ACTION_BUTTON_SIZE,
-          plateRadius: VIDEO_ACTION_BUTTON_SIZE / 2
-        })
-      }
-      BrowserFloatingGlassMaterialSurface({
-        surfaceWidth: VIDEO_ACTION_BUTTON_SIZE,
-        surfaceHeight: VIDEO_ACTION_BUTTON_SIZE,
-        surfaceRadius: VIDEO_ACTION_BUTTON_SIZE / 2,
-        tintColor: resolveBrowserFloatingGlassMaterialTintForMode(this.themeMode),
-        hostMaterialActive: isHdsMaterialAvailable(),
-        backgroundBlurEnabled: true
-      }) {
-        Button({ type: ButtonType.Circle }) {
+    Button({ type: ButtonType.Circle }) {
+      // TabBar insets shrink the touchable area of buttons placed inside the glass.
+      Stack({ alignContent: Alignment.Center }) {
+        BrowserFloatingGlassMaterialSurface({
+          surfaceWidth: VIDEO_ACTION_BUTTON_SIZE,
+          surfaceHeight: VIDEO_ACTION_BUTTON_SIZE,
+          surfaceRadius: VIDEO_ACTION_BUTTON_SIZE / 2,
+          tintColor: resolveBrowserFloatingGlassMaterialTintForMode(this.themeMode),
+          materialEnabled: true,
+          backgroundBlurEnabled: true
+        }) {
           AiraIcon({
             airaIconId: this.icon,
             iconSize: 24,
-            iconColor: this.themeMode === 'dark' ? Color.White : '#16181D'
+            iconColor: $r('sys.color.icon_primary')
           })
-            .hitTestBehavior(HitTestMode.None)
         }
-        .width('100%')
-        .height('100%')
-        .backgroundColor(Color.Transparent)
-        .enabled(!this.busy)
-        .stateEffect(true)
-        .accessibilityText(this.label)
-        .onClick(this.onPress)
       }
+      .hitTestBehavior(HitTestMode.BLOCK_DESCENDANTS)
+      .accessibilityLevel('no-hide-descendants')
     }
     .width(VIDEO_ACTION_BUTTON_SIZE)
     .height(VIDEO_ACTION_BUTTON_SIZE)
+    .padding(0)
+    .backgroundColor(Color.Transparent)
+    .enabled(!this.busy)
     .opacity(this.busy ? 0.6 : 1)
+    .stateEffect(true)
+    .accessibilityText(this.label)
+    .onClick(this.onPress)
   }
 }
 

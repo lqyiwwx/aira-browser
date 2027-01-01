@@ -275,6 +275,7 @@ export struct CustomHomepageFullscreenPreview {
   private buildPageCount() {
     Stack() {
       FloatingGlassMaterialSurface({
+        materialEnabled: true,
         surfaceWidth: HOMEPAGE_FULLSCREEN_PREVIEW_PAGE_COUNT_WIDTH,
         surfaceHeight: HOMEPAGE_FULLSCREEN_PREVIEW_PAGE_COUNT_HEIGHT,
         surfaceRadius: HOMEPAGE_FULLSCREEN_PREVIEW_PAGE_COUNT_HEIGHT / 2,
@@ -289,6 +290,7 @@ export struct CustomHomepageFullscreenPreview {
       }
     }
     .width(HOMEPAGE_FULLSCREEN_PREVIEW_PAGE_COUNT_WIDTH)
+    .accessibilityText(`${this.currentIndex + 1}/${this.choices.length}`)
     .height(HOMEPAGE_FULLSCREEN_PREVIEW_PAGE_COUNT_HEIGHT)
     .borderRadius(HOMEPAGE_FULLSCREEN_PREVIEW_PAGE_COUNT_HEIGHT / 2)
     .hitTestBehavior(HitTestMode.None)
@@ -298,6 +300,7 @@ export struct CustomHomepageFullscreenPreview {
   private buildCloseButton() {
     Stack({ alignContent: Alignment.Center }) {
       FloatingGlassMaterialSurface({
+        materialEnabled: true,
         surfaceWidth: HOMEPAGE_FULLSCREEN_PREVIEW_CLOSE_SIZE,
         surfaceHeight: HOMEPAGE_FULLSCREEN_PREVIEW_CLOSE_SIZE,
         surfaceRadius: HOMEPAGE_FULLSCREEN_PREVIEW_CLOSE_SIZE / 2,

@@ -1,3 +1,4 @@
+import { AiraSystemHttpRequest } from '../network/AiraSystemHttpRequest';
 import { http } from '@kit.NetworkKit';
 import { util } from '@kit.ArkTS';
 import {
@@ -36,6 +37,48 @@ export interface UserScriptBackupDependencyValidationResult {
   errorMessage: string;
 }
 
+function isHttpUrl(url: string): boolean {
+  const normalized = url.trim().toLowerCase();
+  return normalized.startsWith('http://') || normalized.startsWith('https://');
+}
+
+function supportedResources(declarations: UserScriptResourceDeclaration[]): UserScriptResourceDeclaration[] {
+  return declarations.slice(0, MAX_RESOURCE_COUNT)
+    .filter((declaration: UserScriptResourceDeclaration): boolean => isHttpUrl(declaration.url));
+}
+
+// Check payloads, not warning strings. A library is executable and must match
+// its declaration by position. The same resource subset must survive a backup.
+export function resolveUserScriptDependencyError(
+  candidate: UserScriptPackageCandidate,
+  dependencies: UserScriptMaterializedDependencies
+): string {
+  if (candidate.requireUrls.length > MAX_REQUIRE_COUNT) {
+    return resolveAppResourceText($r('app.string.user_script_dep_require_limit'), `${MAX_REQUIRE_COUNT}`);
+  }
+  for (let index = 0; index < candidate.requireUrls.length; index++) {
+    const url = candidate.requireUrls[index];
+    if (!isHttpUrl(url)) {
+      return resolveAppResourceText($r('app.string.user_script_dep_require_unsupported'), url);
+    }
+    const source = dependencies.requireSources[index];
+    if (source === undefined || source.trim().length === 0 || source.length > MAX_REQUIRE_SOURCE_LENGTH) {
+      return resolveAppResourceText($r('app.string.user_script_dep_require_failed'), url);
+    }
+  }
+  const expected = supportedResources(candidate.resourceDeclarations);
+  for (let index = 0; index < expected.length; index++) {
+    const resource = dependencies.resources[index];
+    if (resource === undefined || resource.name !== expected[index].name || resource.url !== expected[index].url) {
+      return resolveAppResourceText($r('app.string.user_script_dep_resource_failed'), expected[index].name);
+    }
+  }
+  if (dependencies.requireSources.length !== candidate.requireUrls.length || dependencies.resources.length !== expected.length) {
+    return resolveAppResourceText($r('app.string.user_script_invalid_format'));
+  }
+  return '';
+}
+
 export class UserScriptDependencyFetchService {
   private sourceFetchService: UserScriptSourceFetchService;
   private base64Helper: util.Base64Helper = new util.Base64Helper();
@@ -47,8 +90,9 @@ export class UserScriptDependencyFetchService {
 
   async materialize(candidate: UserScriptPackageCandidate): Promise<UserScriptDependencyFetchResult> {
     const warnings: string[] = [];
-    const requireSources = await this.fetchRequires(candidate.requireUrls, warnings);
-    const resources = await this.fetchResources(candidate.resourceDeclarations, warnings);
+    const requireSources = await this.fetchRequires(candidate.requireUrls);
+    const resources: UserScriptResourceRecord[] = requireSources.length === candidate.requireUrls.length ?
+      await this.fetchResources(candidate.resourceDeclarations, warnings) : [];
     return {
       dependencies: {
         requireSources: requireSources,
@@ -64,7 +108,7 @@ export class UserScriptDependencyFetchService {
   ): UserScriptBackupDependencyValidationResult {
     const expectedRequireCount = candidate.requireUrls
       .slice(0, MAX_REQUIRE_COUNT)
-      .filter((url: string): boolean => this.isHttpUrl(url)).length;
+      .filter((url: string): boolean => isHttpUrl(url)).length;
     if (dependencies.requireSources.length !== expectedRequireCount ||
       dependencies.requireSources.some((source: string): boolean => {
         return source.trim().length <= 0 || source.length > MAX_REQUIRE_SOURCE_LENGTH;
@@ -86,24 +130,23 @@ export class UserScriptDependencyFetchService {
     };
   }
 
-  private async fetchRequires(urls: string[], warnings: string[]): Promise<string[]> {
+  private async fetchRequires(urls: string[]): Promise<string[]> {
     const results: string[] = [];
-    for (let index = 0; index < urls.length && index < MAX_REQUIRE_COUNT; index++) {
+    if (urls.length > MAX_REQUIRE_COUNT) {
+      return results;
+    }
+    // Stop at the first failure so later libraries never shift into its slot.
+    for (let index = 0; index < urls.length; index++) {
       const url = urls[index].trim();
-      if (!this.isHttpUrl(url)) {
-        warnings.push(resolveAppResourceText($r('app.string.user_script_dep_require_unsupported'), url));
-        continue;
+      if (!isHttpUrl(url)) {
+        break;
       }
       // @require is a library, not an installable userscript. Do not require // ==UserScript==.
       const result: UserScriptSourceFetchResult = await this.sourceFetchService.fetchDependencySource(url);
       if (!result.ok) {
-        warnings.push(resolveAppResourceText($r('app.string.user_script_dep_require_failed'), url));
-        continue;
+        break;
       }
       results.push(result.source);
-    }
-    if (urls.length > MAX_REQUIRE_COUNT) {
-      warnings.push(resolveAppResourceText($r('app.string.user_script_dep_require_limit'), `${MAX_REQUIRE_COUNT}`));
     }
     return results;
   }
@@ -116,14 +159,13 @@ export class UserScriptDependencyFetchService {
     for (let index = 0; index < resources.length && index < MAX_RESOURCE_COUNT; index++) {
       const resource = resources[index];
       const url = resource.url.trim();
-      if (!this.isHttpUrl(url)) {
+      if (!isHttpUrl(url)) {
         warnings.push(resolveAppResourceText($r('app.string.user_script_dep_resource_unsupported'), resource.name));
         continue;
       }
       const result: UserScriptResourceFetchResult = await this.fetchResource(url);
       if (!result.ok) {
-        warnings.push(resolveAppResourceText($r('app.string.user_script_dep_resource_failed'), resource.name));
-        continue;
+        break;
       }
       results.push({
         name: resource.name,
@@ -140,7 +182,7 @@ export class UserScriptDependencyFetchService {
   }
 
   private async fetchResource(url: string): Promise<UserScriptResourceFetchResult> {
-    const request = http.createHttp();
+    const request = new AiraSystemHttpRequest('script_source');
     try {
       const response = await request.request(url, {
         method: http.RequestMethod.GET,
@@ -263,11 +305,7 @@ export class UserScriptDependencyFetchService {
     declarations: UserScriptResourceDeclaration[],
     resources: UserScriptResourceRecord[]
   ): boolean {
-    const available = declarations.slice(0, MAX_RESOURCE_COUNT)
-      .filter((declaration: UserScriptResourceDeclaration): boolean => this.isHttpUrl(declaration.url))
-      .map((declaration: UserScriptResourceDeclaration): UserScriptResourceDeclaration => {
-        return { name: declaration.name, url: declaration.url };
-      });
+    const available = supportedResources(declarations);
     if (resources.length !== available.length) {
       return false;
     }
@@ -307,8 +345,4 @@ export class UserScriptDependencyFetchService {
     };
   }
 
-  private isHttpUrl(url: string): boolean {
-    const normalized = url.trim().toLowerCase();
-    return normalized.startsWith('http://') || normalized.startsWith('https://');
-  }
 }

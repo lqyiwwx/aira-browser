@@ -200,9 +200,8 @@ test('page stopping touch-end propagation cannot leave a stuck direction hint', 
   p.flushTimers();
   assert.ok(p.children.every(child => child.removed)); assert.equal(p.calls.length, 0);
 });
-function nativeRuntime() {
+function nativeRuntime(enabled = true) {
   const calls = [];
-  let enabled = true;
   let active = 'tab';
   let panel = 'low';
   const controller = { url: 'https://example.test/page', getUrl() { return this.url; }, accessStep: () => true,
@@ -216,7 +215,7 @@ function nativeRuntime() {
   return { coordinator, controller, calls, down() { coordinator.handleTouch('tab', { type: TouchType.Down, touches: [{}] }); },
     request(direction = 'back') { controller.bridge.navigate(direction, 'https://example.test/page'); },
     setPanel(value) { panel = value; },
-    disable() { enabled = false; }, switchTab() { active = 'other'; }, replaceController() { currentController = {}; } };
+    enable() { enabled = true; }, disable() { enabled = false; }, switchTab() { active = 'other'; }, replaceController() { currentController = {}; } };
 }
 test('native bridge needs a current physical touch and consumes it exactly once in either touch-end order', () => {
   const n = nativeRuntime(); n.request(); assert.equal(n.calls.length, 0);
@@ -399,6 +398,138 @@ test('gesture history commands reach ArkWeb backward/forward and do not replace 
   assert.equal(haptics.length, hapticCount + 2, 'one ready haptic per gesture');
 });
 
+const searchUrl = 'https://m.baidu.com/s?word=example';
+const intermediaryUrl = 'https://m.baidu.com/link?url=example';
+const articleUrl = 'https://baijiahao.baidu.com/s?id=123';
+
+function webHistoryFixture(urls) {
+  const { BrowserWebComponentController } = load('core/web/BrowserWebComponentController.ets');
+  const { BrowserWebPageController } = load('core/web/BrowserWebPageController.ets');
+  const page = new BrowserWebPageController('tab', new BrowserWebComponentController('tab'));
+  let index = urls.length - 1;
+  const prepared = [];
+  const controller = {
+    getBackForwardEntries: () => ({ currentIndex: index, size: urls.length,
+      getItemAtIndex: i => ({ historyUrl: urls[i], historyRawUrl: urls[i] }) }),
+    accessBackward: () => index > 0, accessForward: () => index + 1 < urls.length,
+    accessStep: step => index + step >= 0 && index + step < urls.length,
+    backward() { index--; }, forward() { index++; }, backOrForward(step) { index += step; }
+  };
+  const host = {
+    resolveWebController: () => controller, isWebControllerAttached: () => true,
+    prepareHistoryNavigation(_id, _direction, url, i) { prepared.push([url, i]); return true; },
+    recordRuntimeEvent() {}, applyWebPageNavigationState() {}, applyWebNavigationHelperMessage() {},
+    clearWebNavigationErrorMessage() {}, applyWebHistoryTargetUrlPreview() {}, beginHistoryReturnQuietWindow() {},
+    syncWebNavigationStateSoon() {}, cancelPreparedNavigation() {}, handleWebDialogBack: () => true,
+    applyWebNavigationErrorMessage() {}, handleSpecialNavigationAction: () => ({ action: 'allow_web' }),
+    canLoadUrlInWebView: () => true, resolveMainFrameWebUrlDecision: () => ({ action: 'allow_web', targetUrl: '' }),
+    prepareMainFrameWebNavigation: () => true, observeMainFrameWebRequest() {}
+  };
+  function commit(i) {
+    index = i;
+    page.onPageBegin(urls[i], host);
+    page.onNavigationEntryCommitted(urls[i], true, host);
+    page.onPageEnd(urls[i], host);
+  }
+  return { back: () => page.goBackward(host), forward: () => page.goForward(host), current: () => urls[index],
+    commit, page, host, controller, prepared };
+}
+
+test('Back escapes an intermediary that takes the user straight back to the same article', () => {
+  const h = webHistoryFixture([searchUrl, intermediaryUrl, articleUrl]);
+  assert.equal(h.back().targetUrl, intermediaryUrl);
+  h.commit(1);
+  h.page.onOverrideUrlLoading({
+    getRequestUrl: () => articleUrl, isRequestGesture: () => true, isMainFrame: () => true, isRedirect: () => true
+  }, h.host);
+  h.commit(2); // The intermediary automatically opened the article again.
+  now += 30000; // Once confirmed, it still works if the user pauses to read.
+  assert.equal(h.back().targetUrl, searchUrl);
+  assert.equal(h.current(), searchUrl);
+  assert.deepEqual(h.prepared.at(-1), [searchUrl, 0]);
+});
+
+test('a redirect at the root yields to terminal Back after dismissing an open dialog', () => {
+  const h = webHistoryFixture([intermediaryUrl, articleUrl]);
+  h.back();
+  h.commit(1); // A server redirect may only commit the final URL.
+  h.page.getComponentController().setDialogVisible('alert', true);
+  assert.equal(h.back().reason, 'dialog_back');
+  assert.equal(h.back().status, 'unavailable');
+  assert.equal(h.current(), articleUrl);
+  assert.deepEqual(h.prepared, [[intermediaryUrl, 0]]);
+});
+
+test('Back keeps adjacent history on rapid taps, normal Forward and intentional link revisits', () => {
+  const h = webHistoryFixture([searchUrl, intermediaryUrl, articleUrl]);
+  const backward = h.controller.backward;
+  h.controller.backward = () => {}; // ArkWeb has not completed the first Back.
+  h.back();
+  h.controller.backward = backward;
+  assert.equal(h.back().targetUrl, intermediaryUrl);
+  h.commit(1);
+  assert.equal(h.forward().targetUrl, articleUrl);
+  h.commit(2);
+  assert.equal(h.back().targetUrl, intermediaryUrl);
+  h.commit(1);
+  h.page.onLoadIntercept({ data: {
+    getRequestUrl: () => articleUrl, isRequestGesture: () => true, isMainFrame: () => true, isRedirect: () => false
+  } }, h.host);
+  h.commit(2);
+  assert.equal(h.back().targetUrl, intermediaryUrl);
+});
+
+test('Back checks the live history before skipping an entry and retries a failed native traversal', () => {
+  const urls = [searchUrl, intermediaryUrl, articleUrl];
+  const h = webHistoryFixture(urls);
+  h.back();
+  urls.push(intermediaryUrl, articleUrl);
+  h.commit(4);
+  const traverse = h.controller.backOrForward;
+  h.controller.backOrForward = () => { throw new Error('unavailable'); };
+  assert.equal(h.back().status, 'failed');
+  assert.equal(h.current(), articleUrl);
+  h.controller.backOrForward = traverse;
+  assert.equal(h.back().targetUrl, searchUrl);
+  assert.equal(h.current(), searchUrl);
+
+  const replaced = [searchUrl, intermediaryUrl, articleUrl];
+  const other = webHistoryFixture(replaced);
+  other.back();
+  other.commit(2);
+  replaced[1] = 'https://other.example/new';
+  assert.equal(other.back().targetUrl, replaced[1]);
+});
+
+test('a late revisit or subframe commit cannot mark an ordinary page as a redirect', () => {
+  const h = webHistoryFixture([searchUrl, intermediaryUrl, articleUrl]);
+  h.back();
+  h.commit(1);
+  now += 30000;
+  h.commit(2);
+  assert.equal(h.back().targetUrl, intermediaryUrl);
+
+  const other = webHistoryFixture([searchUrl, intermediaryUrl, articleUrl]);
+  other.controller.backward = () => {};
+  other.back();
+  other.page.onNavigationEntryCommitted(articleUrl, false, other.host);
+  assert.equal(other.back().targetUrl, intermediaryUrl);
+});
+
+test('an explicit URL open clears the pending redirect observation in the destination tab only', () => {
+  const { BrowserWebTabsController } = load('core/browser/BrowserWebTabsController.ets');
+  const first = webHistoryFixture([searchUrl, intermediaryUrl, articleUrl]);
+  const second = webHistoryFixture([searchUrl, intermediaryUrl, articleUrl]);
+  first.back();
+  second.back();
+  const tabs = { pagesByTabId: { first: first.page, second: second.page } };
+  BrowserWebTabsController.prototype.clearBackAttempt.call(tabs, 'first');
+  first.commit(2);
+  second.commit(2);
+  assert.equal(first.back().targetUrl, intermediaryUrl);
+  assert.equal(second.back().targetUrl, searchUrl);
+});
+
 test('history command dispatch never vibrates, including successful swipe releases and toolbar commands', () => {
   const { BrowserWebHistoryCommandRuntimeCoordinator } = load('core/browser/BrowserWebHistoryCommandRuntimeCoordinator.ets');
   let status = 'native_issued';
@@ -551,4 +682,17 @@ test('a completion without any load start does not create a progress bar', () =>
   const p = loadingProgress(); p.coordinator.finishLoadAndSchedule(p.host);
   assert.equal(p.visible(), false);
   advanceTime(200); assert.equal(p.visible(), false);
+});
+
+test('inactive swipe navigation does not send disposal code on every page', () => {
+  const n = nativeRuntime(false);
+  n.coordinator.sync(['tab']);
+  assert.equal(n.controller.script, undefined);
+  n.enable();
+  n.coordinator.sync(['tab']);
+  const installed = n.controller.script;
+  assert.ok(installed);
+  n.disable();
+  n.coordinator.sync(['tab']);
+  assert.ok(n.controller.script && n.controller.script !== installed, 'remove the previously installed handler');
 });

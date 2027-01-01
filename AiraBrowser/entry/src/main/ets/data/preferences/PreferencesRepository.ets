@@ -48,6 +48,8 @@ import {
   SitePermissionKind,
   SitePermissionRule,
   SitePermissionSettings,
+  hasSiteDevicePermissionOverride,
+  resolveSiteDevicePermissions,
   normalizeBrowserProfileId,
   normalizeDesktopBookmarkBarVisibility
 } from '../../common/models/BrowserModels';
@@ -90,7 +92,8 @@ export const DEFAULT_BROWSER_TOOLBAR_LAYOUT_SETTINGS: BrowserToolbarLayoutSettin
     'offline',
     'siteInfo',
     'reportSite',
-    'savedPages'
+    'savedPages',
+    'exitBrowser'
   ],
   secondaryActionIds: [],
   leadingSlotActionId: '',
@@ -153,7 +156,8 @@ const BROWSER_TOOLBAR_CONFIGURABLE_ACTION_IDS: string[] = [
   'downloads',
   'appProxySettings',
   'newPrivateTab',
-  'home'
+  'home',
+  'exitBrowser'
 ];
 
 const BROWSER_TOOLBAR_CORE_ACTION_IDS: string[] = [
@@ -221,6 +225,7 @@ export const DEFAULT_READER_MODE_PREFERENCES: ReaderModePreferences = {
 export const DEFAULT_BROWSER_APPEARANCE_SETTINGS: BrowserAppearanceSettings = {
   bottomToolbarScrollBehavior: 'compact',
   toolbarChromeStyle: 'floating',
+  toolbarPageColorEnabled: true,
   globalImmersionEnabled: false,
   alwaysTopImmersionEnabled: false,
   forceDarkWebContentEnabled: true,
@@ -286,6 +291,7 @@ export const DEFAULT_BROWSER_EXPERIMENT_SETTINGS: BrowserExperimentSettings = {
   forceEnableWebZoom: false,
   webBottomSafeAreaEnabled: true,
   smartGripTabsActionsEnabled: true,
+  forceExquisiteMaterial: false,
   webVideoTakeoverEnabled: true,
   novelModeEnabled: true,
   novelAutoTakeoverEnabled: false,
@@ -297,6 +303,7 @@ export const DEFAULT_BROWSER_EXPERIMENT_SETTINGS: BrowserExperimentSettings = {
 
 interface LegacyBrowserExperimentSettings extends BrowserExperimentSettings {
   edgePullRefreshEnabled?: boolean;
+  forceExquisiteToolbarMaterial?: boolean;
 }
 
 /** A stored history-retention record from before history stopped expiring on time. */
@@ -316,6 +323,15 @@ export function resolveExperimentPullRefreshEnabled(
   }
   const legacySettings = settings as LegacyBrowserExperimentSettings;
   return typeof legacySettings.edgePullRefreshEnabled === 'boolean' ? legacySettings.edgePullRefreshEnabled : fallback;
+}
+
+export function resolveExperimentForceExquisiteMaterial(settings: BrowserExperimentSettings | undefined): boolean {
+  if (settings?.forceExquisiteMaterial !== undefined) {
+    return settings.forceExquisiteMaterial === true;
+  }
+  // The original experiment only applied to the toolbar. A later explicit opt-out must win.
+  const legacy = settings as LegacyBrowserExperimentSettings | undefined;
+  return legacy?.forceExquisiteToolbarMaterial === true;
 }
 
 export const DEFAULT_BROWSER_APP_SERVICE_MODE: BrowserAppServiceMode = 'full';
@@ -710,6 +726,9 @@ export class PreferencesRepository {
   private siteIdentityService: SiteIdentityService = new SiteIdentityService();
   private cachedPreferences: BrowserPreferences = DEFAULT_PREFERENCES;
   private cachedSitePermissionSettings: SitePermissionSettings[] = [];
+  private initialized: boolean = false;
+  private initializationPromise?: Promise<BrowserPreferences>;
+  private editsDuringRead?: Partial<BrowserPreferences>[];
   private pendingStorageWrite: Promise<void> = Promise.resolve();
   private listenerSequence: number = 0;
   private listeners: Record<string, BrowserPreferencesChangeListener | undefined> = {};
@@ -748,7 +767,32 @@ export class PreferencesRepository {
     return this.normalizeThemeMode(value);
   }
 
+  // Snapshot preparation needs the live settings, including edits whose storage write is pending.
+  // Explicit initialize() still refreshes from storage after the current read has finished.
+  async ensureInitialized(): Promise<void> {
+    if (!this.initialized || this.initializationPromise !== undefined) {
+      await this.initialize();
+    }
+  }
+
   async initialize(): Promise<BrowserPreferences> {
+    if (this.initializationPromise !== undefined) {
+      return this.initializationPromise;
+    }
+    this.editsDuringRead = [];
+    this.initializationPromise = this.readPreferences();
+    try {
+      await this.initializationPromise;
+      this.initialized = true;
+      return this.cachedPreferences;
+    } finally {
+      this.editsDuringRead = undefined;
+      this.initializationPromise = undefined;
+    }
+  }
+
+  private async readPreferences(): Promise<BrowserPreferences> {
+    const previousPermissions = this.cachedSitePermissionSettings;
     const storedAppServiceMode = await this.storageAdapter.readAppServiceMode(DEFAULT_BROWSER_APP_SERVICE_MODE);
     const storedSearchEngine = await this.storageAdapter.readSearchEngineId(DEFAULT_PREFERENCES.searchEngineId);
     const storedSearchSuggestions =
@@ -774,8 +818,10 @@ export class PreferencesRepository {
     const storedHistoryRetentionSettings =
       await this.storageAdapter.readHistoryRetentionSettings(DEFAULT_HISTORY_RETENTION_SETTINGS);
     const storedAppLanguage = await this.storageAdapter.readAppLanguage(DEFAULT_APP_LANGUAGE);
-    this.cachedSitePermissionSettings =
-      this.normalizeSitePermissionSettings(await this.storageAdapter.readSitePermissionSettings());
+    const storedPermissions = await this.storageAdapter.readSitePermissionSettings();
+    if (previousPermissions === this.cachedSitePermissionSettings) {
+      this.cachedSitePermissionSettings = this.normalizeSitePermissionSettings(storedPermissions);
+    }
     this.cachedPreferences = {
       appLanguage: this.normalizeAppLanguage(storedAppLanguage),
       appServiceMode: this.normalizeAppServiceMode(storedAppServiceMode),
@@ -798,6 +844,10 @@ export class PreferencesRepository {
       retention: this.normalizeRetentionSettings(storedRetentionSettings),
       historyRetention: this.normalizeHistoryRetentionSettings(storedHistoryRetentionSettings)
     };
+    // Reads cross await boundaries. Replay only the fields edited since this read began.
+    const edits = this.editsDuringRead;
+    this.editsDuringRead = undefined;
+    edits?.forEach((patch: Partial<BrowserPreferences>): void => this.mergeCachedPreferences(patch));
     return this.cachedPreferences;
   }
 
@@ -865,11 +915,29 @@ export class PreferencesRepository {
     return this.cachedPreferences;
   }
 
+  async updateToolbarPageColorEnabled(enabled: boolean): Promise<BrowserPreferences> {
+    const current = this.cachedPreferences.appearance;
+    const next = this.normalizeAppearanceSettings(current);
+    next.toolbarPageColorEnabled = enabled;
+    try {
+      return await this.updateAppearanceSettings(next);
+    } catch (error) {
+      // Restore only this setting so concurrent edits to the rest of Appearance survive.
+      if (this.cachedPreferences.appearance.toolbarPageColorEnabled === enabled) {
+        const restored = this.normalizeAppearanceSettings(this.cachedPreferences.appearance);
+        restored.toolbarPageColorEnabled = current.toolbarPageColorEnabled;
+        this.mergeCachedPreferences({ appearance: restored });
+      }
+      throw error as Error;
+    }
+  }
+
   async updateToolbarChromeStyle(style: BrowserToolbarChromeStyle): Promise<BrowserPreferences> {
     const current = this.cachedPreferences.appearance;
     return this.updateAppearanceSettings({
       bottomToolbarScrollBehavior: current.bottomToolbarScrollBehavior,
       toolbarChromeStyle: style === 'split' ? 'split' : style === 'dock' ? 'dock' : 'floating',
+      toolbarPageColorEnabled: current.toolbarPageColorEnabled,
       globalImmersionEnabled: current.globalImmersionEnabled,
       alwaysTopImmersionEnabled: current.alwaysTopImmersionEnabled,
       forceDarkWebContentEnabled: current.forceDarkWebContentEnabled,
@@ -898,6 +966,7 @@ export class PreferencesRepository {
     return this.updateAppearanceSettings({
       bottomToolbarScrollBehavior: behavior,
       toolbarChromeStyle: current.toolbarChromeStyle,
+      toolbarPageColorEnabled: current.toolbarPageColorEnabled,
       globalImmersionEnabled: current.globalImmersionEnabled,
       alwaysTopImmersionEnabled: current.alwaysTopImmersionEnabled,
       forceDarkWebContentEnabled: current.forceDarkWebContentEnabled,
@@ -927,6 +996,7 @@ export class PreferencesRepository {
     return this.updateAppearanceSettings({
       bottomToolbarScrollBehavior: current.bottomToolbarScrollBehavior,
       toolbarChromeStyle: current.toolbarChromeStyle,
+      toolbarPageColorEnabled: current.toolbarPageColorEnabled,
       globalImmersionEnabled: globalImmersionEnabled,
       alwaysTopImmersionEnabled: alwaysTopImmersionEnabled,
       forceDarkWebContentEnabled: current.forceDarkWebContentEnabled,
@@ -956,6 +1026,7 @@ export class PreferencesRepository {
     return this.updateAppearanceSettings({
       bottomToolbarScrollBehavior: current.bottomToolbarScrollBehavior,
       toolbarChromeStyle: current.toolbarChromeStyle,
+      toolbarPageColorEnabled: current.toolbarPageColorEnabled,
       globalImmersionEnabled: current.globalImmersionEnabled,
       alwaysTopImmersionEnabled: current.alwaysTopImmersionEnabled,
       forceDarkWebContentEnabled: current.forceDarkWebContentEnabled,
@@ -984,6 +1055,7 @@ export class PreferencesRepository {
     const current = this.cachedPreferences.appearance;
     return this.updateAppearanceSettings({
       bottomToolbarScrollBehavior: current.bottomToolbarScrollBehavior,
+      toolbarPageColorEnabled: current.toolbarPageColorEnabled,
       globalImmersionEnabled: current.globalImmersionEnabled,
       alwaysTopImmersionEnabled: current.alwaysTopImmersionEnabled,
       forceDarkWebContentEnabled: current.forceDarkWebContentEnabled,
@@ -1050,10 +1122,37 @@ export class PreferencesRepository {
   }
 
   async updateDownloadSettings(settings: BrowserDownloadSettings): Promise<BrowserPreferences> {
-    const normalizedDownloadSettings = this.normalizeDownloadSettings(settings);
-    this.mergeCachedPreferences({ downloads: normalizedDownloadSettings });
-    await this.storageAdapter.writeDownloadSettings(normalizedDownloadSettings);
-    this.notifyChanged('downloads');
+    const before = this.cachedPreferences.downloads;
+    const requested = this.normalizeDownloadSettings(settings);
+    const locationChanged = before.defaultLocation !== requested.defaultLocation ||
+      before.customLocationUri !== requested.customLocationUri || before.customLocationLabel !== requested.customLocationLabel;
+    await this.enqueueStorageWrite(async (): Promise<void> => {
+      // Other windows may have committed a folder or a switch while this write
+      // was queued. Apply only the changes made against the caller's snapshot.
+      const latest = this.cachedPreferences.downloads;
+      const location = locationChanged ? requested : latest;
+      const next: BrowserDownloadSettings = {
+        defaultLocation: location.defaultLocation,
+        customLocationUri: location.customLocationUri,
+        customLocationLabel: location.customLocationLabel,
+        askBeforeDownload: before.askBeforeDownload !== requested.askBeforeDownload ?
+          requested.askBeforeDownload : latest.askBeforeDownload,
+        allowCellularDownloads: before.allowCellularDownloads !== requested.allowCellularDownloads ?
+          requested.allowCellularDownloads : latest.allowCellularDownloads,
+        autoResumeAfterRestart: before.autoResumeAfterRestart !== requested.autoResumeAfterRestart ?
+          requested.autoResumeAfterRestart : latest.autoResumeAfterRestart,
+        hlsSegmentConcurrency: before.hlsSegmentConcurrency !== requested.hlsSegmentConcurrency ?
+          requested.hlsSegmentConcurrency : latest.hlsSegmentConcurrency,
+        autoClearPolicy: before.autoClearPolicy !== requested.autoClearPolicy ? requested.autoClearPolicy : latest.autoClearPolicy,
+        privateFilePolicy: before.privateFilePolicy !== requested.privateFilePolicy ?
+          requested.privateFilePolicy : latest.privateFilePolicy,
+        privateRecordPolicy: before.privateRecordPolicy !== requested.privateRecordPolicy ?
+          requested.privateRecordPolicy : latest.privateRecordPolicy
+      };
+      await this.storageAdapter.writeDownloadSettings(next);
+      this.mergeCachedPreferences({ downloads: next });
+      this.notifyChanged('downloads');
+    });
     return this.cachedPreferences;
   }
 
@@ -1172,7 +1271,7 @@ export class PreferencesRepository {
       return settings.primaryOrigin === normalizedOrigin && settings.profileId === normalizedProfileId;
     });
     if (storedSettings !== undefined) {
-      return storedSettings;
+      return resolveSiteDevicePermissions(storedSettings, this.cachedPreferences.sitePermissionDefaults);
     }
     return this.createDefaultSitePermissionSettings(normalizedOrigin, normalizedProfileId);
   }
@@ -1196,17 +1295,33 @@ export class PreferencesRepository {
       location: kind === 'location' ? rule : currentSettings.location,
       sensor: kind === 'sensor' ? rule : currentSettings.sensor,
       clipboard: kind === 'clipboard' ? rule : currentSettings.clipboard,
+      popup: kind === 'popup' ? rule : currentSettings.popup,
       updatedAt: Date.now()
     };
 
-    this.cachedSitePermissionSettings = this.cachedSitePermissionSettings
+    const previous = this.cachedSitePermissionSettings;
+    const updated = previous
       .filter((settings: SitePermissionSettings) => {
         return settings.primaryOrigin !== normalizedOrigin || settings.profileId !== normalizedProfileId;
       });
-    if (!this.isDefaultSitePermissionSettings(nextSettings)) {
-      this.cachedSitePermissionSettings = this.cachedSitePermissionSettings.concat([nextSettings]);
+    // A site rule may temporarily match a global default. A popup edit cannot reset that rule.
+    const hasDeviceRule = kind === 'popup' ? currentSettings.inheritDeviceDefaults !== true :
+      hasSiteDevicePermissionOverride(nextSettings, this.cachedPreferences.sitePermissionDefaults);
+    if (hasDeviceRule || nextSettings.popup !== 'ask') {
+      if (!hasDeviceRule) {
+        nextSettings.inheritDeviceDefaults = true;
+      }
+      updated.push(nextSettings);
     }
-    await this.storageAdapter.writeSitePermissionSettings(this.cachedSitePermissionSettings);
+    this.cachedSitePermissionSettings = updated;
+    try {
+      await this.storageAdapter.writeSitePermissionSettings(updated);
+    } catch (error) {
+      if (this.cachedSitePermissionSettings === updated) {
+        this.cachedSitePermissionSettings = previous;
+      }
+      throw error as Error;
+    }
     return nextSettings;
   }
 
@@ -1227,6 +1342,7 @@ export class PreferencesRepository {
         settings?.bottomToolbarScrollBehavior
       ),
       toolbarChromeStyle: this.normalizeToolbarChromeStyle(settings?.toolbarChromeStyle),
+      toolbarPageColorEnabled: settings?.toolbarPageColorEnabled !== false,
       globalImmersionEnabled: typeof settings?.globalImmersionEnabled === 'boolean'
         ? settings.globalImmersionEnabled
         : DEFAULT_BROWSER_APPEARANCE_SETTINGS.globalImmersionEnabled,
@@ -1440,6 +1556,7 @@ export class PreferencesRepository {
       smartGripTabsActionsEnabled: typeof settings?.smartGripTabsActionsEnabled === 'boolean'
         ? settings.smartGripTabsActionsEnabled
         : DEFAULT_BROWSER_EXPERIMENT_SETTINGS.smartGripTabsActionsEnabled,
+      forceExquisiteMaterial: resolveExperimentForceExquisiteMaterial(settings),
       webVideoTakeoverEnabled: typeof settings?.webVideoTakeoverEnabled === 'boolean'
         ? settings.webVideoTakeoverEnabled
         : DEFAULT_BROWSER_EXPERIMENT_SETTINGS.webVideoTakeoverEnabled,
@@ -1461,8 +1578,11 @@ export class PreferencesRepository {
       scheme: this.normalizeAppProxyScheme(settings?.scheme),
       host: this.normalizeShortText(settings?.host, DEFAULT_BROWSER_APP_PROXY_SETTINGS.host, 180),
       port: this.normalizePort(settings?.port),
-      username: this.normalizeShortText(settings?.username, DEFAULT_BROWSER_APP_PROXY_SETTINGS.username, 180),
-      password: this.normalizeShortText(settings?.password, DEFAULT_BROWSER_APP_PROXY_SETTINGS.password, 256),
+      username: this.normalizeShortText(settings?.username, DEFAULT_BROWSER_APP_PROXY_SETTINGS.username,
+        settings?.scheme === 'socks5' ? 255 : 180),
+      password: settings?.scheme === 'socks5' && typeof settings.password === 'string'
+        ? settings.password.slice(0, 256)
+        : this.normalizeShortText(settings?.password, DEFAULT_BROWSER_APP_PROXY_SETTINGS.password, 256),
       bypassHosts: this.normalizeShortText(
         settings?.bypassHosts,
         DEFAULT_BROWSER_APP_PROXY_SETTINGS.bypassHosts,
@@ -1978,6 +2098,8 @@ export class PreferencesRepository {
     const normalizedProfileId = normalizeBrowserProfileId(profileId);
     return this.cachedSitePermissionSettings.filter((settings: SitePermissionSettings) => {
       return settings.profileId === normalizedProfileId;
+    }).map((settings: SitePermissionSettings) => {
+      return resolveSiteDevicePermissions(settings, this.cachedPreferences.sitePermissionDefaults);
     });
   }
 
@@ -2139,15 +2261,10 @@ export class PreferencesRepository {
       location: defaults.location,
       sensor: defaults.sensor,
       clipboard: defaults.clipboard,
+      popup: 'ask',
+      inheritDeviceDefaults: true,
       updatedAt: 0
     };
-  }
-
-  private isDefaultSitePermissionSettings(settings: SitePermissionSettings): boolean {
-    const defaults = this.cachedPreferences.sitePermissionDefaults;
-    return settings.camera === defaults.camera && settings.microphone === defaults.microphone &&
-      settings.location === defaults.location && settings.sensor === defaults.sensor &&
-      settings.clipboard === defaults.clipboard;
   }
 
   private normalizeSitePermissionSettings(settings: SitePermissionSettings[]): SitePermissionSettings[] {
@@ -2173,6 +2290,8 @@ export class PreferencesRepository {
           location: this.normalizeSitePermissionRule(item.location),
           sensor: this.normalizeSitePermissionRule(item.sensor),
           clipboard: this.normalizeSitePermissionRule(item.clipboard),
+          popup: this.normalizeSitePermissionRule(item.popup),
+          inheritDeviceDefaults: item.inheritDeviceDefaults === true ? true : undefined,
           updatedAt: Number(item.updatedAt) > 0 ? Number(item.updatedAt) : 0
         };
         return normalizedItem;
@@ -2195,6 +2314,7 @@ export class PreferencesRepository {
   }
 
   private mergeCachedPreferences(patch: Partial<BrowserPreferences>): void {
+    this.editsDuringRead?.push(patch);
     this.cachedPreferences = {
       appLanguage: patch.appLanguage ?? this.cachedPreferences.appLanguage,
       appServiceMode: patch.appServiceMode ?? this.cachedPreferences.appServiceMode,

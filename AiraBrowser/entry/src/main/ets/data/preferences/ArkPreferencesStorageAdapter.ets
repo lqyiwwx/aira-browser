@@ -63,6 +63,7 @@ import {
   DEFAULT_SEARCH_SUGGESTION_PREFERENCES,
   DEFAULT_SITE_PERMISSION_DEFAULT_SETTINGS,
   DEFAULT_BROWSER_TOOLBAR_LAYOUT_SETTINGS,
+  resolveExperimentForceExquisiteMaterial,
   resolveExperimentPullRefreshEnabled
 } from './PreferencesRepository';
 import { PreferencesStorageAdapter } from './PreferencesRepository';
@@ -317,8 +318,19 @@ export class ArkPreferencesStorageAdapter implements PreferencesStorageAdapter {
 
   async writeSitePermissionSettings(settings: SitePermissionSettings[]): Promise<void> {
     const store = await this.getStore();
+    const previous = store.hasSync(SITE_PERMISSIONS_KEY) ? store.getSync(SITE_PERMISSIONS_KEY, '[]') : undefined;
     store.putSync(SITE_PERMISSIONS_KEY, JSON.stringify(settings));
-    store.flushSync();
+    try {
+      store.flushSync();
+    } catch (error) {
+      // A later flush of another preference must not commit a failed permission change.
+      if (previous === undefined) {
+        store.deleteSync(SITE_PERMISSIONS_KEY);
+      } else {
+        store.putSync(SITE_PERMISSIONS_KEY, previous);
+      }
+      throw error as Error;
+    }
   }
 
   async flush(): Promise<void> {
@@ -336,6 +348,10 @@ export class ArkPreferencesStorageAdapter implements PreferencesStorageAdapter {
         .then((store: preferences.Preferences) => {
           this.store = store;
           return store;
+        })
+        .catch((error: Error) => {
+          this.storePromise = undefined;
+          throw error;
         });
     }
 
@@ -486,6 +502,9 @@ export class ArkPreferencesStorageAdapter implements PreferencesStorageAdapter {
         verticalTabsDoubleClickCloseEnabled: typeof parsed.verticalTabsDoubleClickCloseEnabled === 'boolean'
           ? parsed.verticalTabsDoubleClickCloseEnabled
           : defaultValue.verticalTabsDoubleClickCloseEnabled,
+        toolbarPageColorEnabled: typeof parsed.toolbarPageColorEnabled === 'boolean'
+          ? parsed.toolbarPageColorEnabled
+          : defaultValue.toolbarPageColorEnabled,
         toolbarChromeStyle: this.normalizeToolbarChromeStyle(
           parsed.toolbarChromeStyle,
           defaultValue.toolbarChromeStyle
@@ -643,6 +662,7 @@ export class ArkPreferencesStorageAdapter implements PreferencesStorageAdapter {
         smartGripTabsActionsEnabled: typeof parsed.smartGripTabsActionsEnabled === 'boolean'
           ? parsed.smartGripTabsActionsEnabled
           : defaultValue.smartGripTabsActionsEnabled,
+        forceExquisiteMaterial: resolveExperimentForceExquisiteMaterial(parsed),
         webVideoTakeoverEnabled: typeof parsed.webVideoTakeoverEnabled === 'boolean'
           ? parsed.webVideoTakeoverEnabled
           : defaultValue.webVideoTakeoverEnabled,
@@ -696,8 +716,11 @@ export class ArkPreferencesStorageAdapter implements PreferencesStorageAdapter {
       scheme: this.normalizeAppProxyScheme(value?.scheme, defaultValue.scheme),
       host: this.normalizeShortText(value?.host, defaultValue.host, 180),
       port: this.normalizePort(value?.port, defaultValue.port),
-      username: this.normalizeShortText(value?.username, defaultValue.username, 180),
-      password: this.normalizeShortText(value?.password, defaultValue.password, 256),
+      username: this.normalizeShortText(value?.username, defaultValue.username,
+        value?.scheme === 'socks5' ? 255 : 180),
+      password: value?.scheme === 'socks5' && typeof value.password === 'string'
+        ? value.password.slice(0, 256)
+        : this.normalizeShortText(value?.password, defaultValue.password, 256),
       bypassHosts: this.normalizeShortText(value?.bypassHosts, defaultValue.bypassHosts, 500),
       updatedAt: this.normalizeNonNegativeTimestamp(value?.updatedAt, defaultValue.updatedAt)
     };
@@ -1141,6 +1164,8 @@ export class ArkPreferencesStorageAdapter implements PreferencesStorageAdapter {
             location: this.normalizeSitePermissionRule(settings.location),
             sensor: this.normalizeSitePermissionRule(settings.sensor),
             clipboard: this.normalizeSitePermissionRule(settings.clipboard),
+            popup: this.normalizeSitePermissionRule(settings.popup),
+            inheritDeviceDefaults: settings.inheritDeviceDefaults === true,
             updatedAt: Number(settings.updatedAt) > 0 ? Number(settings.updatedAt) : 0
           };
           return normalizedSettings;

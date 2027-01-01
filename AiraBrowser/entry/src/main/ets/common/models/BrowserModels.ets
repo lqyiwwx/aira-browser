@@ -437,7 +437,7 @@ export interface TranslationSettings {
   updatedAt: number;
 }
 
-export type SitePermissionKind = 'camera' | 'microphone' | 'location' | 'sensor' | 'clipboard';
+export type SitePermissionKind = 'camera' | 'microphone' | 'location' | 'sensor' | 'clipboard' | 'popup';
 export type SitePermissionRule = 'ask' | 'allow' | 'block';
 export interface SitePermissionDefaultSettings {
   camera: SitePermissionRule;
@@ -738,7 +738,8 @@ function normalizeBrowserDataBoundaryStoragePartitionId(
   return `${profileId}:persistent`;
 }
 
-export type ShortcutKind = 'web' | 'system';
+// Legacy folder records are portable data. Home still presents only their links.
+export type ShortcutKind = 'web' | 'system' | 'folder';
 
 export type HomeSystemShortcutTarget =
   'bookmarks' |
@@ -752,6 +753,8 @@ export type HomeSystemShortcutTarget =
 
 export interface ShortcutRecord {
   id: string;
+  parentId?: string;
+  folderDisplayMode?: 'small' | 'large';
   scenarioId?: string;
   kind?: ShortcutKind;
   title: string;
@@ -789,6 +792,7 @@ export interface UpdateShortcutCommand {
 
 export interface ReplaceScenarioShortcutsCommand {
   scenarioId: string;
+  expected: ShortcutRecord[];
   shortcuts: ShortcutRecord[];
 }
 
@@ -1198,6 +1202,7 @@ export type BrowserToolbarChromeStyle = 'floating' | 'split' | 'dock';
 export interface BrowserAppearanceSettings {
   bottomToolbarScrollBehavior: BrowserBottomToolbarScrollBehavior;
   toolbarChromeStyle: BrowserToolbarChromeStyle;
+  toolbarPageColorEnabled: boolean;
   globalImmersionEnabled: boolean;
   alwaysTopImmersionEnabled: boolean;
   forceDarkWebContentEnabled: boolean;
@@ -1279,6 +1284,7 @@ export interface BrowserExperimentSettings {
   forceEnableWebZoom: boolean;
   webBottomSafeAreaEnabled: boolean;
   smartGripTabsActionsEnabled: boolean;
+  forceExquisiteMaterial?: boolean;
   webVideoTakeoverEnabled: boolean;
   novelModeEnabled: boolean;
   novelAutoTakeoverEnabled: boolean;
@@ -1348,7 +1354,43 @@ export interface SitePermissionSettings {
   location: SitePermissionRule;
   sensor: SitePermissionRule;
   clipboard: SitePermissionRule;
+  popup: SitePermissionRule;
+  // A popup-only exception must keep following later changes to global device permissions.
+  inheritDeviceDefaults?: boolean;
   updatedAt: number;
+}
+
+export function hasSiteDevicePermissionOverride(
+  settings: SitePermissionSettings,
+  defaults: SitePermissionDefaultSettings
+): boolean {
+  return settings.camera !== defaults.camera || settings.microphone !== defaults.microphone ||
+    settings.location !== defaults.location || settings.sensor !== defaults.sensor ||
+    settings.clipboard !== defaults.clipboard;
+}
+
+export function resolveSiteDevicePermissions(
+  settings: SitePermissionSettings,
+  defaults: SitePermissionDefaultSettings
+): SitePermissionSettings {
+  if (settings.inheritDeviceDefaults !== true || !hasSiteDevicePermissionOverride(settings, defaults)) {
+    return settings;
+  }
+  return {
+    profileId: settings.profileId,
+    origin: settings.origin,
+    siteKey: settings.siteKey,
+    displayHost: settings.displayHost,
+    primaryOrigin: settings.primaryOrigin,
+    camera: defaults.camera,
+    microphone: defaults.microphone,
+    location: defaults.location,
+    sensor: defaults.sensor,
+    clipboard: defaults.clipboard,
+    popup: settings.popup,
+    inheritDeviceDefaults: true,
+    updatedAt: settings.updatedAt
+  };
 }
 
 export interface SearchSuggestion {

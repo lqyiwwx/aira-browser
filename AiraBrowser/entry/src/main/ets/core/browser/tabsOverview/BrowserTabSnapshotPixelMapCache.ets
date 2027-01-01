@@ -1,35 +1,61 @@
 import { image } from '@kit.ImageKit';
 
+interface BrowserTabDrawableSnapshot {
+  pixelMap: image.PixelMap;
+  capturedAt: number;
+  generation: number;
+}
+
 /**
- * The drawable copy of a tab's component snapshot.
- *
- * Huawei keeps this in PixelMapCache and the card's image reads it back with
- * getPixelMapCache. The object returned by component snapshot itself is not what
- * Image paints.
+ * The gallery and morph read the drawable copy directly. An Image may still hold it
+ * after a cache replacement, so retiring a published drawable drops the strong
+ * reference and lets the last reader determine its lifetime.
  */
-let pixelMapsByTabId: Record<string, image.PixelMap> = {};
-let generationByTabId: Record<string, number> = {};
+const snapshots: Map<string, BrowserTabDrawableSnapshot> = new Map();
+const publishedDrawables: WeakSet<image.PixelMap> = new WeakSet();
 
 export class BrowserTabSnapshotPixelMapCache {
-  static put(tabId: string, pixelMap: image.PixelMap): void {
+  static put(tabId: string, pixelMap: image.PixelMap, capturedAt: number = Date.now()): void {
     const key = tabId.trim();
     if (key.length === 0) {
       return;
     }
-    pixelMapsByTabId[key] = pixelMap;
-    generationByTabId[key] = (generationByTabId[key] ?? 0) + 1;
+    publishedDrawables.add(pixelMap);
+    snapshots.set(key, {
+      pixelMap: pixelMap,
+      capturedAt: capturedAt,
+      generation: (snapshots.get(key)?.generation ?? 0) + 1
+    });
   }
 
   static get(tabId: string): image.PixelMap | undefined {
-    return pixelMapsByTabId[tabId.trim()];
+    return snapshots.get(tabId.trim())?.pixelMap;
   }
 
   static generation(tabId: string): number {
-    return generationByTabId[tabId.trim()] ?? 0;
+    return snapshots.get(tabId.trim())?.generation ?? 0;
+  }
+
+  static wasPublished(pixelMap: image.PixelMap): boolean {
+    return publishedDrawables.has(pixelMap);
+  }
+
+  static removePersisted(tabId: string, capturedAt: number): void {
+    const key = tabId.trim();
+    const snapshot = snapshots.get(key);
+    if (snapshot !== undefined && snapshot.capturedAt <= capturedAt) {
+      snapshots.delete(key);
+    }
+  }
+
+  static remove(tabId: string, expected?: image.PixelMap): void {
+    const key = tabId.trim();
+    if (expected === undefined || snapshots.get(key)?.pixelMap === expected) {
+      snapshots.delete(key);
+    }
   }
 
   static clear(): void {
-    pixelMapsByTabId = {};
-    generationByTabId = {};
+    snapshots.clear();
   }
 }

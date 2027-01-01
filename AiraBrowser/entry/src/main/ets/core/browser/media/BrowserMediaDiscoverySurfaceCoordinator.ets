@@ -14,7 +14,6 @@ import { BrowserMediaDiscoverySurfaceState } from './BrowserMediaDiscoveryModels
 export interface BrowserMediaDiscoverySurfaceBuildInput {
   fullAppServiceMode: boolean;
   tabId: string;
-  videoTakeoverEnabled: boolean;
   resourcePanelOpen: boolean;
   resourceScanInProgress: boolean;
 }
@@ -49,15 +48,16 @@ export class BrowserMediaDiscoverySurfaceCoordinator {
 
   build(
     input: BrowserMediaDiscoverySurfaceBuildInput,
-    snapshot: MediaDiscoveryTabSnapshot
+    snapshot?: MediaDiscoveryTabSnapshot
   ): BrowserMediaDiscoverySurfaceResolution {
-    if (!this.shouldExposeSurface(input)) {
+    const available = this.shouldExposeSurface(input);
+    if (!available || snapshot === undefined) {
       return {
         state: this.buildEmptySurfaceState(),
-        clearDomScanState: true
+        clearDomScanState: !available
       };
     }
-    const resourceListProjection = this.projector.projectResourceList(snapshot, input.videoTakeoverEnabled);
+    const resourceListProjection = this.projector.projectResourceList(snapshot);
     return {
       state: this.buildSurfaceState(resourceListProjection, input.resourceScanInProgress),
       clearDomScanState: false
@@ -79,7 +79,7 @@ export class BrowserMediaDiscoverySurfaceCoordinator {
         summary: 'empty'
       };
     }
-    const resourceListProjection = this.projector.projectResourceList(snapshot, input.videoTakeoverEnabled);
+    const resourceListProjection = this.projector.projectResourceList(snapshot);
     const state = this.buildSurfaceState(resourceListProjection, input.resourceScanInProgress);
     const target = this.projector.projectHlsManifestTargetById(snapshot, candidateId);
     return {
@@ -89,6 +89,10 @@ export class BrowserMediaDiscoverySurfaceCoordinator {
       clearDomScanState: false,
       summary: this.summarizeHlsManifestTarget(target)
     };
+  }
+
+  projectPlaybackDownload(snapshot: MediaDiscoveryTabSnapshot, candidateId: string): MediaDownloadCandidate | undefined {
+    return this.projector.projectDownloadCandidateById(snapshot, candidateId);
   }
 
   buildDownloadActionCandidate(
@@ -106,7 +110,7 @@ export class BrowserMediaDiscoverySurfaceCoordinator {
         summary: 'empty'
       };
     }
-    const resourceListProjection = this.projector.projectResourceList(snapshot, input.videoTakeoverEnabled);
+    const resourceListProjection = this.projector.projectResourceList(snapshot);
     const state = this.buildSurfaceState(resourceListProjection, input.resourceScanInProgress);
     const candidate = this.projector.projectDownloadCandidateById(snapshot, candidateId);
     return {
@@ -119,8 +123,7 @@ export class BrowserMediaDiscoverySurfaceCoordinator {
   }
 
   private shouldExposeSurface(input: BrowserMediaDiscoverySurfaceBuildInput): boolean {
-    return input.fullAppServiceMode && input.tabId.length > 0 &&
-      (input.videoTakeoverEnabled || input.resourcePanelOpen);
+    return input.fullAppServiceMode && input.tabId.length > 0 && input.resourcePanelOpen;
   }
 
   private buildEmptySurfaceState(): BrowserMediaDiscoverySurfaceState {

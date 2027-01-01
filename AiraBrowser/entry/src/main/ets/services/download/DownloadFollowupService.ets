@@ -1,11 +1,12 @@
 import { Want, common } from '@kit.AbilityKit';
 import { uniformTypeDescriptor } from '@kit.ArkData';
-import { fileUri } from '@kit.CoreFileKit';
+import { fileIo, fileUri } from '@kit.CoreFileKit';
 import { filePreview } from '@kit.PreviewKit';
 import { systemShare } from '@kit.ShareKit';
 import wantConstant from '@ohos.app.ability.wantConstant';
 import { AppRuntimeContext } from '../../app/runtime/AppRuntimeContext';
 import { resolveAppResourceText } from '../../core/resources/AppResourceText';
+import { canShowDownloadInFolder } from '../../domain/download/DownloadTypes';
 import {
   DownloadFileResolutionAdapter,
   DownloadFileResolutionService
@@ -25,6 +26,8 @@ export interface DownloadFollowupTask {
 }
 
 const APK_MIME_TYPE = 'application/vnd.android.package-archive';
+// Share Kit permits at most 500 records in a SharedData instance.
+const MAX_SHARED_FILE_RECORDS: number = 500;
 const WANT_ACTION_VIEW_DATA = 'ohos.want.action.viewData';
 const WANT_PARAMETER_SHOW_DEFAULT_PICKER = 'ohos.ability.params.showDefaultPicker';
 const WANT_PARAMETER_FILE_NAME = 'fileName';
@@ -181,8 +184,8 @@ export class DownloadFollowupService {
   }
 
   async openLocation(task: DownloadFollowupTask): Promise<DownloadFollowupExecutionResult> {
-    const targetUri = this.resolveReadableFileUri(task);
-    if (targetUri === undefined) {
+    const targetUri = task.finalFileUri?.trim() ?? '';
+    if (!canShowDownloadInFolder(targetUri)) {
       return {
         success: false,
         userMessage: resolveAppResourceText($r('app.string.download_location_missing'))
@@ -190,12 +193,18 @@ export class DownloadFollowupService {
     }
 
     try {
-      await this.shareFileUri(targetUri, task);
-      return {
-        success: true,
-        finalFileUri: targetUri,
-        userMessage: resolveAppResourceText($r('app.string.download_location_opened', task.suggestedFileName))
-      };
+      const directoryUri = new fileUri.FileUri(targetUri).getFullDirectoryUri();
+      if (directoryUri.length === 0) {
+        return { success: false, userMessage: resolveAppResourceText($r('app.string.download_location_missing')) };
+      }
+      const context = this.getUIAbilityContext();
+      const link = 'filemanager://openDirectory';
+      try {
+        await context.openLink(link, { parameters: { fileUri: targetUri } });
+      } catch (_error) {
+        await context.openLink(link, { parameters: { fileUri: directoryUri } });
+      }
+      return { success: true, finalFileUri: targetUri };
     } catch (_error) {
       return {
         success: false,
@@ -204,15 +213,84 @@ export class DownloadFollowupService {
     }
   }
 
+  async shareFile(task: DownloadFollowupTask): Promise<DownloadFollowupExecutionResult> {
+    const targetUri = this.resolveReadableFileUri(task);
+    if (targetUri !== undefined) {
+      try {
+        await this.shareFileUri(targetUri, task);
+        return { success: true, finalFileUri: targetUri };
+      } catch (_error) {
+        return { success: false, userMessage: resolveAppResourceText($r('app.string.download_share_failed')) };
+      }
+    }
+    return { success: false, userMessage: resolveAppResourceText($r('app.string.download_share_failed')) };
+  }
+
   private async shareFileUri(uri: string, task: DownloadFollowupTask): Promise<void> {
-    const record: systemShare.SharedRecord = {
+    const record = this.buildShareRecord(uri, task);
+    await this.showSharePanel(new systemShare.SharedData(record));
+  }
+
+  async shareFiles(
+    tasks: DownloadFollowupTask[],
+    isCurrent: () => boolean
+  ): Promise<DownloadFollowupExecutionResult> {
+    const records: systemShare.SharedRecord[] = [];
+    const seen = new Set<string>();
+    try {
+      for (const task of tasks) {
+        if (!isCurrent()) {
+          return { success: false };
+        }
+        const uri = this.resolveReadableFileUri(task);
+        if (uri !== undefined && seen.has(uri)) {
+          continue;
+        }
+        if (records.length >= MAX_SHARED_FILE_RECORDS) {
+          return { success: false, userMessage: resolveAppResourceText(
+            $r('app.string.download_share_limit', MAX_SHARED_FILE_RECORDS)) };
+        }
+        // A completed record can outlive the file. Never silently send a partial selection.
+        if (uri === undefined || !await this.canReadShareFile(uri)) {
+          return { success: false, userMessage: resolveAppResourceText(
+            $r('app.string.download_share_unreadable', task.suggestedFileName)) };
+        }
+        seen.add(uri);
+        records.push(this.buildShareRecord(uri, task));
+      }
+      if (records.length === 0 || !isCurrent()) {
+        return { success: false };
+      }
+      const data = new systemShare.SharedData(records[0]);
+      for (let index = 1; index < records.length; index++) {
+        data.addRecord(records[index]);
+      }
+      await this.showSharePanel(data);
+      return { success: true };
+    } catch (_error) {
+      return { success: false, userMessage: resolveAppResourceText($r('app.string.download_share_batch_failed')) };
+    }
+  }
+
+  private async canReadShareFile(uri: string): Promise<boolean> {
+    try {
+      const file = await fileIo.open(uri, fileIo.OpenMode.READ_ONLY);
+      await fileIo.close(file);
+      return true;
+    } catch (_error) {
+      return false;
+    }
+  }
+
+  private buildShareRecord(uri: string, task: DownloadFollowupTask): systemShare.SharedRecord {
+    return {
       utd: this.resolveShareUtd(task, uri),
       uri: uri,
-      title: task.suggestedFileName,
-      label: task.suggestedFileName,
-      description: uri
+      title: task.suggestedFileName
     };
-    const data = new systemShare.SharedData(record);
+  }
+
+  private async showSharePanel(data: systemShare.SharedData): Promise<void> {
     const controller = new systemShare.ShareController(data);
     await controller.show(this.getUIAbilityContext(), {
       selectionMode: systemShare.SelectionMode.SINGLE,

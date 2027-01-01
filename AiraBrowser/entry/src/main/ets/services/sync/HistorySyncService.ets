@@ -3,6 +3,7 @@ import {
   HISTORY_SYNC_BOOTSTRAP_PAGE_SIZE,
   HISTORY_SYNC_EXCHANGE_BATCH_SIZE,
   HistorySyncBootstrapResponse,
+  HistorySyncExchangeResponse,
   HistorySyncLocalState,
   HistorySyncMutation,
   HistorySyncProviderKind,
@@ -16,6 +17,7 @@ import {
 } from '../../common/models/AiraSyncModels';
 import { BrowserDatabase } from '../../data/database/BrowserDatabase';
 import { AiraSyncConfigStore } from './AiraSyncConfigStore';
+import { sharedSyncRecoveryJournal, SyncRecoveryTask } from './SyncRecoveryJournal';
 import {
   AiraCloudHistoryRemoteStore,
   createAiraCloudHistoryRemoteStore,
@@ -31,6 +33,11 @@ import { AiraSyncJankProbe } from '../../common/debug/AiraSyncJankProbe';
 
 const DOMAIN: number = 0x0000;
 const TAG: string = 'HistorySyncService';
+// Space hosted batches across the service's rate-limit window, including consecutive runs.
+const HOSTED_HISTORY_REQUEST_INTERVAL_MS: number = 750;
+const HOSTED_HISTORY_RATE_LIMIT_WINDOW_MS: number = 60000;
+const HOSTED_HISTORY_MAX_INLINE_WAIT_MS: number = 120000;
+const HOSTED_HISTORY_MAX_RATE_LIMIT_RETRIES: number = 2;
 const HISTORY_ENROLLMENT_BATCH_SIZE: number = 500;
 // Absolute ceiling on exchange rounds (200 mutations per round), a guard against a malformed
 // provider that never signals completion.
@@ -78,6 +85,8 @@ export class HistorySyncService {
   private runIdentityKey: string = '';
   private runAccountUid: string = '';
   private identityGeneration: number = 0;
+  private hostedHistoryRequestNotBefore: number = 0;
+  private interruptHostedHistoryWait?: () => void;
 
   constructor(
     database: BrowserDatabase,
@@ -125,6 +134,7 @@ export class HistorySyncService {
     const cancelActiveRun = this.runAccountUid !== nextAccountUid.trim();
     if (cancelActiveRun) {
       this.identityGeneration += 1;
+      this.interruptHostedHistoryWait?.();
     }
     await activeRun;
   }
@@ -155,7 +165,7 @@ export class HistorySyncService {
       return this.resolveAndRun(providerOverride, runMode);
     }
     const generation = this.identityGeneration;
-    const run = this.runInternal(identity, generation, runMode)
+    const run = this.runTracked(settings, identity, generation, runMode)
       .catch((error: Error): HistorySyncRunResult => {
         return this.buildFailureResult(error);
       })
@@ -172,10 +182,29 @@ export class HistorySyncService {
     return run;
   }
 
-  private async runInternal(
+  // Store a single in-flight marker. HTTP page positions and their acknowledgements
+  // already commit with the history rows, so the journal must not duplicate them.
+  private async runTracked(
+    settings: AiraSyncSettings,
     identity: HistorySyncIdentity,
     generation: number,
     runMode: HistorySyncProviderRunMode
+  ): Promise<HistorySyncRunResult> {
+    const task = await sharedSyncRecoveryJournal.open(settings, identity.provider, 'history');
+    this.assertRunIdentity(identity, generation);
+    const result = await this.runInternal(identity, generation, runMode, task);
+    this.assertRunIdentity(identity, generation);
+    if (result.ok) {
+      await task.complete();
+    }
+    return result;
+  }
+
+  private async runInternal(
+    identity: HistorySyncIdentity,
+    generation: number,
+    runMode: HistorySyncProviderRunMode,
+    task: SyncRecoveryTask
   ): Promise<HistorySyncRunResult> {
     const startedAt = Date.now();
     AiraSyncJankProbe.markExtra('history_run_start', `provider=${identity.provider} mode=${runMode}`);
@@ -190,7 +219,7 @@ export class HistorySyncService {
         clientId: identity.clientId,
         deviceName: identity.deviceName
       };
-      const result = await this.huaweiSpaceRunner.run(huaweiIdentity, runMode === 'ordinary');
+      const result = await this.huaweiSpaceRunner.run(huaweiIdentity, runMode === 'ordinary', task);
       this.assertRunIdentity(identity, generation);
       await this.refreshProjectionIfNeeded(result.appliedChangeCount);
       AiraSyncJankProbe.endExtra(
@@ -226,9 +255,15 @@ export class HistorySyncService {
       ? AIRA_PERSONAL_SERVER_INSTANCE_SERVICE.createHistoryStore(this.syncConfigStore.getSettings())
       : this.remoteStoreFactory(identity.accountUid);
     let state = await this.database.getHistorySyncLocalState(identity.accountUid, identity.clientId);
-    const providerEnrollmentUpdatedAfter = state.initialized && state.bootstrapHead <= 0
-      ? state.updatedAt
-      : 0;
+    const hostedEnrollment = targetTransition && identity.provider === 'aira_cloud';
+    const enrollmentStartedAt = Date.now();
+    let providerEnrollmentUpdatedAfter = state.initialized && state.bootstrapHead <= 0 ? state.updatedAt : 0;
+    if (hostedEnrollment && state.initialized && state.bootstrapHead <= 0) {
+      // A page cursor can survive a failed switch while older local visits still await upload.
+      providerEnrollmentUpdatedAfter = await this.database.readAiraHistoryEnrollmentBoundary(
+        identity.accountUid, identity.clientId
+      );
+    }
     let appliedChangeCount = await this.database.pruneHistorySyncProjection(identity.accountUid);
     let uploadedMutationCount = 0;
     this.assertRunIdentity(identity, generation);
@@ -289,12 +324,14 @@ export class HistorySyncService {
       state = await this.database.getHistorySyncLocalState(identity.accountUid, identity.clientId);
       try {
         this.assertRunIdentity(identity, generation);
-        const response = await remoteStore.exchange({
-          clientId: identity.clientId,
-          cursor: state.cursor,
-          mutations: mutations,
-          pullLimit: HISTORY_SYNC_EXCHANGE_BATCH_SIZE
-        });
+        const response = await this.runHistoryRequest<HistorySyncExchangeResponse>(identity, generation, () =>
+          remoteStore.exchange({
+            clientId: identity.clientId,
+            cursor: state.cursor,
+            mutations: mutations,
+            pullLimit: HISTORY_SYNC_EXCHANGE_BATCH_SIZE
+          })
+        );
         this.assertRunIdentity(identity, generation);
         const roundApplied = await this.database.applyHistorySyncExchange(
           identity.accountUid,
@@ -329,6 +366,9 @@ export class HistorySyncService {
           continue;
         }
         this.assertRunIdentity(identity, generation);
+        if (hostedEnrollment) {
+          await this.database.confirmAiraHistoryEnrollment(identity.accountUid, identity.clientId, enrollmentStartedAt);
+        }
         await this.refreshProjectionIfNeeded(appliedChangeCount);
         return {
           ok: true,
@@ -395,6 +435,48 @@ export class HistorySyncService {
     return submittable;
   }
 
+  private async runHistoryRequest<T>(
+    identity: HistorySyncIdentity,
+    generation: number,
+    send: () => Promise<T>
+  ): Promise<T> {
+    if (identity.provider !== 'aira_cloud') {
+      return send();
+    }
+    for (let attempt = 0; ; attempt += 1) {
+      const delayMs = this.hostedHistoryRequestNotBefore - Date.now();
+      if (delayMs > HOSTED_HISTORY_MAX_INLINE_WAIT_MS) {
+        throw new Error('Aira 云历史记录同步请求过于频繁，请稍后再试。');
+      }
+      if (delayMs > 0) {
+        await new Promise<void>((resolve: () => void): void => {
+          const timer = setTimeout(resolve, delayMs);
+          this.interruptHostedHistoryWait = (): void => {
+            clearTimeout(timer);
+            resolve();
+          };
+        });
+        this.interruptHostedHistoryWait = undefined;
+      }
+      this.assertRunIdentity(identity, generation);
+      this.hostedHistoryRequestNotBefore = Date.now() + HOSTED_HISTORY_REQUEST_INTERVAL_MS;
+      try {
+        return await send();
+      } catch (error) {
+        if (!(error instanceof HistorySyncRemoteError) || (error.status !== 429 && error.code !== 'rate_limited')) {
+          throw error as Error;
+        }
+        const cooldown = error.retryAfterMs > 0
+          ? error.retryAfterMs : HOSTED_HISTORY_RATE_LIMIT_WINDOW_MS * (attempt + 1);
+        this.hostedHistoryRequestNotBefore = Math.max(this.hostedHistoryRequestNotBefore, Date.now() + cooldown);
+        if (attempt >= HOSTED_HISTORY_MAX_RATE_LIMIT_RETRIES || cooldown > HOSTED_HISTORY_MAX_INLINE_WAIT_MS) {
+          throw error as HistorySyncRemoteError;
+        }
+        hilog.warn(DOMAIN, TAG, 'hosted history rate limited, retrying batch after %{public}d ms', cooldown);
+      }
+    }
+  }
+
   private async runBootstrap(
     remoteStore: AiraCloudHistoryRemoteStore,
     identity: HistorySyncIdentity,
@@ -405,27 +487,32 @@ export class HistorySyncService {
     let state = initialState;
     let applied = 0;
     let firstPage = forceRestart || (state.bootstrapHead <= 0 && state.bootstrapAfterVisitId.length <= 0);
-    if (forceRestart) {
-      state = {
-        accountUid: identity.accountUid,
-        clientId: identity.clientId,
-        initialized: false,
-        cursor: 0,
-        bootstrapHead: 0,
-        bootstrapAfterUpdatedSeq: 0,
-        bootstrapAfterVisitId: '',
-        updatedAt: 0
-      };
-    }
+    let restarted = forceRestart;
     for (let page = 0; page < HISTORY_SYNC_MAX_NETWORK_ROUNDS; page += 1) {
       this.assertRunIdentity(identity, generation);
-      const response: HistorySyncBootstrapResponse = await remoteStore.bootstrap({
-        clientId: identity.clientId,
-        bootstrapHead: state.bootstrapHead > 0 ? state.bootstrapHead : undefined,
-        afterUpdatedSeq: state.bootstrapAfterUpdatedSeq > 0 ? state.bootstrapAfterUpdatedSeq : undefined,
-        afterVisitId: state.bootstrapAfterVisitId.length > 0 ? state.bootstrapAfterVisitId : undefined,
-        pageLimit: HISTORY_SYNC_BOOTSTRAP_PAGE_SIZE
-      });
+      let response: HistorySyncBootstrapResponse;
+      try {
+        response = await this.runHistoryRequest<HistorySyncBootstrapResponse>(identity, generation, () =>
+          remoteStore.bootstrap({
+            clientId: identity.clientId,
+            bootstrapHead: !firstPage && state.bootstrapHead > 0 ? state.bootstrapHead : undefined,
+            afterUpdatedSeq: !firstPage && state.bootstrapAfterUpdatedSeq > 0 ? state.bootstrapAfterUpdatedSeq : undefined,
+            afterVisitId: !firstPage && state.bootstrapAfterVisitId.length > 0 ? state.bootstrapAfterVisitId : undefined,
+            pageLimit: HISTORY_SYNC_BOOTSTRAP_PAGE_SIZE
+          })
+        );
+      } catch (error) {
+        // A restored server can explicitly reject an old page position. Keep the
+        // durable cursor, projection and outbox until a fresh first page commits.
+        if (firstPage || restarted || state.bootstrapHead <= 0 ||
+          !(error instanceof HistorySyncRemoteError) || error.code !== 'invalid_bootstrap_head' ||
+          error.status === 401 || error.status === 403 || error.status === 429) {
+          throw error as Error;
+        }
+        restarted = true;
+        firstPage = true;
+        continue;
+      }
       this.assertRunIdentity(identity, generation);
       applied += await this.database.applyHistorySyncBootstrap(
         identity.accountUid,

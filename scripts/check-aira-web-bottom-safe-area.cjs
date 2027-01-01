@@ -394,6 +394,228 @@ function runtime() {
   };
 }
 (async () => {
+  // A native inset protects controls without installing a page observer or a DOM spacer.
+  const login = runtime();
+  login.facts.url = 'https://passport.weibo.com/login';
+  login.coordinator.setVisible(true);
+  login.coordinator.setEnabled(true);
+  login.coordinator.requestCheck('a');
+  await advance(900);
+  assert.equal(login.scripts.length, 0, 'no bottom bar observer on sign-in pages');
+  assert.deepEqual(login.updates, [101]);
+  login.facts.insetSuppressed = true;
+  login.coordinator.reconcile();
+  assert.equal(login.updates.at(-1), 0, 'keyboard still owns the bottom inset');
+  login.facts.insetSuppressed = false;
+  login.facts.url = 'https://m.weibo.cn/';
+  login.coordinator.handleDocumentBegin('a');
+  login.coordinator.requestCheck('a');
+  assert.equal(login.scripts.length, 1, 'the next document resumes normal detection');
+  login.coordinator.dispose();
+
+  const { BrowserWebToolbarClearanceCoordinator } = load('core/browser/BrowserWebToolbarClearanceCoordinator.ets');
+  const { JSDOM } = require('jsdom');
+  const scheduled = [];
+  let targetUrl = 'https://passport.weibo.cn/';
+  const toolbar = new BrowserWebToolbarClearanceCoordinator({
+    readFacts: () => ({ tabId: 'a', overlayActive: true, viewportReserved: false, bottomLiftVp: 0 }),
+    resolvePageUrl: () => targetUrl,
+    runScript: (id, code) => scheduled.push(code)
+  });
+  toolbar.apply('a', true);
+  assert.equal(scheduled.length, 0, 'forced lifecycle callbacks also skip the sign-in document');
+  targetUrl = 'https://m.weibo.cn/?next=https://passport.weibo.cn/';
+  toolbar.apply('a');
+  assert.equal(scheduled.length, 1);
+  const { WebToolbarClearanceScriptService } = load('services/web/WebToolbarClearanceScriptService.ets');
+  const remove = WebToolbarClearanceScriptService.buildApplyScript(0);
+  const dom = new JSDOM('<body><main></main></body>', {
+    url: 'https://passport.weibo.com/', runScripts: 'outside-only'
+  });
+  try {
+    const w = dom.window;
+    for (const source of [scheduled[0], remove]) {
+      w.eval(source);
+      assert.equal(w.__airaToolbarClearance, undefined, 'late apply and removal leave no runtime');
+      assert.equal(w.document.getElementById('aira-toolbar-clearance'), null);
+    }
+    dom.reconfigure({ url: targetUrl });
+    w.eval(remove);
+    assert.equal(w.__airaToolbarClearance, undefined, 'nothing to remove on a fresh page');
+    w.eval(scheduled[0]);
+    assert.ok(w.document.getElementById('aira-toolbar-clearance'));
+    w.eval(remove);
+    assert.equal(w.document.getElementById('aira-toolbar-clearance'), null, 'existing spacers can still be removed');
+  } finally {
+    dom.window.close();
+  }
+
+  const feed = new JSDOM('<html><body><main></main></body></html>', {
+    url: 'https://feed.example.test/', runScripts: 'outside-only'
+  });
+  try {
+    const w = feed.window;
+    const d = w.document;
+    const getStyle = w.getComputedStyle.bind(w);
+    let styles = 0, heights = 0;
+    w.getComputedStyle = node => { styles++; return getStyle(node); };
+    w.Date.now = () => now;
+    w.setTimeout = (fn, delay) => { const id = ++timerId; timers.set(id, { fn, due: now + delay }); return id; };
+    w.clearTimeout = id => timers.delete(id);
+    for (const node of [d.documentElement, d.body]) {
+      for (const property of ['scrollHeight', 'clientHeight']) {
+        Object.defineProperty(node, property, { get() { heights++; return 800; } });
+      }
+    }
+    d.documentElement.style.scrollPaddingBottom = '7px';
+    w.eval(scheduled[0]);
+    const spacer = () => d.getElementById('aira-toolbar-clearance');
+    const original = spacer();
+    assert.ok(original);
+    heights = styles = 0;
+    const overlay = d.createElement('aside');
+    for (let i = 0; i < 120; i++) {
+      if (i % 2) overlay.remove(); else d.body.append(overlay);
+      await Promise.resolve();
+      await advance(16);
+    }
+    assert.equal(spacer(), original);
+    assert.equal(heights + styles, 0, 'unrelated body churn performs no synchronous layout reads');
+    await advance(300);
+    assert.ok(styles <= 2 && heights === 0, 'coalesce the layout check and skip unlocked height reads');
+    console.log('120 toolbar mutation batches, styles=' + styles + ', height reads=' + heights);
+    d.body.style.display = 'grid';
+    await Promise.resolve(); await advance(300);
+    assert.equal(spacer(), null, 'a grid must not gain a sibling column');
+    assert.equal(d.documentElement.style.scrollPaddingBottom, '7px');
+    d.body.style.cssText = 'display:flex;flex-direction:column;overflow-y:hidden';
+    await Promise.resolve(); await advance(300);
+    assert.equal(spacer(), null, 'a modal locked the viewport');
+    d.body.style.overflowY = 'auto';
+    await Promise.resolve(); await advance(300);
+    assert.ok(spacer(), 'unlock restores the extra scroll range');
+    const existing = spacer();
+    d.body.style.overflowY = 'hidden';
+    await Promise.resolve(); await advance(300);
+    assert.equal(spacer(), existing, 'a transient scroll lock leaves existing scroll geometry intact');
+    d.body.style.overflowY = 'auto';
+    d.body.style.flexDirection = 'row';
+    for (let i = 0; i < 160; i++) {
+      if (i % 2) overlay.remove(); else d.body.append(overlay);
+      await Promise.resolve(); await advance(16);
+    }
+    assert.equal(spacer(), null, 'continuous child churn cannot starve a layout change');
+    d.body.style.flexDirection = 'column';
+    await Promise.resolve(); await advance(300);
+    assert.ok(spacer());
+    spacer().remove();
+    await Promise.resolve(); await advance(50);
+    assert.ok(spacer(), 'recover promptly when the framework removed the spacer');
+    d.body.replaceWith(d.createElement('body'));
+    await Promise.resolve(); await advance(50);
+    assert.equal(spacer()?.parentNode, d.body, 'follow replacement bodies');
+    d.body.append(overlay);
+    await Promise.resolve();
+    w.eval(remove);
+    await advance(500);
+    assert.equal(spacer(), null);
+    assert.equal(timers.size, 0, 'removal cancels pending verification');
+  } finally {
+    feed.window.close();
+  }
+
+  // Use actual mutation delivery. Counting only hit-tests misses the cost of
+  // receiving every unrelated feed update and filtering it in JavaScript.
+  const live = new JSDOM('<head><style>nav{bottom:0}</style></head><body><main>1</main><aside></aside></body>', {
+    url: 'https://feed.example.test/', runScripts: 'outside-only', pretendToBeVisual: true
+  });
+  try {
+    const w = live.window, d = w.document;
+    const list = d.querySelector('main');
+    const parent = d.querySelector('aside');
+    const signals = [];
+    let deliveries = 0, bounds = 0;
+    w.MutationObserver = class extends w.MutationObserver {
+      constructor(fn) { super(records => { deliveries++; fn(records); }); }
+    };
+    w.__airaPageBehaviorNativeBridge = { onSignal: raw => signals.push(JSON.parse(raw).result) };
+    w.performance.now = () => 0;
+    w.Date.now = () => now;
+    w.setTimeout = (fn, delay) => { const id = ++timerId; timers.set(id, { fn, due: now + delay }); return id; };
+    w.clearTimeout = id => timers.delete(id);
+    Object.defineProperty(d.documentElement, 'clientWidth', { value: 390 });
+    w.innerHeight = 800;
+    let field = d.createElement('textarea');
+    field.style.position = 'fixed';
+    field.getBoundingClientRect = () => {
+      bounds++;
+      return { width: 350, height: 68, top: 732, bottom: 800, left: 20, right: 370 };
+    };
+    w.getComputedStyle = node => ({ position: node.style.position, opacity: '1',
+      display: node.closest('[hidden]') ? 'none' : 'block', visibility: 'visible' });
+    d.elementFromPoint = () => field.isConnected ? field : null;
+    const tick = async ms => { await Promise.resolve(); await advance(ms); };
+    w.eval(WebBottomSafeAreaScriptService.buildInstallScript('live'));
+    await tick(300);
+    assert.deepEqual(signals, ['absent']);
+    for (let i = 0; i < 120; i++) { list.firstChild.data = String(i); await tick(16); }
+    const textDeliveries = deliveries;
+    parent.append(field);
+    await tick(400);
+    assert.equal(signals.at(-1), 'detected', 'late fixed input without a button or a class');
+    const cachedDeliveries = deliveries;
+    for (let i = 0; i < 120; i++) {
+      list.style.transform = 'translateY(' + i + 'px)';
+      list.append(d.createElement('a'));
+      await tick(16);
+    }
+    console.log('120 text / 120 cached feed batches, observer callbacks=' +
+      textDeliveries + '/' + (deliveries - cachedDeliveries));
+    assert.equal(textDeliveries, 0);
+    assert.equal(deliveries, cachedDeliveries);
+    const cachedBounds = bounds;
+    d.querySelector('style').firstChild.data = 'nav{bottom:2px}';
+    await tick(400);
+    assert.ok(bounds > cachedBounds, 'stylesheet text changes still invalidate the candidate');
+    const replacement = d.createElement('div');
+    d.body.append(replacement);
+    replacement.append(field);
+    await tick(400);
+    replacement.hidden = true;
+    await tick(750);
+    assert.equal(signals.at(-1), 'absent', 'reparenting refreshes the watched ancestor chain');
+    const beforeScroll = deliveries;
+    d.dispatchEvent(new w.Event('touchstart'));
+    for (let i = 0; i < 120; i++) { list.className = 'row-' + i; await tick(16); }
+    replacement.hidden = false;
+    await tick(100);
+    assert.ok(deliveries - beforeScroll <= 1, 'one dirty notification covers the whole gesture');
+    assert.equal(signals.at(-1), 'absent');
+    d.dispatchEvent(new w.Event('touchend'));
+    await tick(700);
+    assert.equal(signals.at(-1), 'detected', 'recheck the final gesture state');
+    replacement.remove();
+    await tick(750);
+    assert.equal(signals.at(-1), 'absent', 'removing an ancestor releases the reserve');
+    parent.append(field);
+    await tick(400);
+    assert.equal(signals.at(-1), 'detected', 'discovery resumes after removal');
+    const beforeRoute = signals.length;
+    const nextRoot = parent.cloneNode(true);
+    const nextField = nextRoot.querySelector('textarea');
+    nextField.getBoundingClientRect = field.getBoundingClientRect;
+    field = nextField;
+    parent.replaceWith(nextRoot);
+    await tick(700);
+    assert.equal(signals.length, beforeRoute, 'SPA replacement keeps the existing reserve');
+    nextRoot.hidden = true;
+    await tick(750);
+    assert.equal(signals.at(-1), 'absent', 'the new SPA subtree is observed independently');
+    w.eval(WebBottomSafeAreaScriptService.buildCommandScript('live', 'dispose'));
+  } finally {
+    live.window.close();
+  }
+
   const p = page();
   await advance(120);
   assert.deepEqual(p.signals.map(s => s.result), ['detected'], 'initial event finds a bar without waiting seconds');
@@ -401,18 +623,22 @@ function runtime() {
   await advance(120000);
   assert.equal(p.hits(), initialHits, 'idle documents perform zero recurring DOM scans');
   assert.equal(timers.size, 0, 'no idle polling timers');
+  p.run(WebBottomSafeAreaScriptService.buildInstallScript('test-document'));
+  await advance(300);
+  assert.equal(p.signals.length, 1, 'duplicate lifecycle install must not republish the same result');
+  const afterRecheck = p.hits();
   const news = p.node('ARTICLE', 0, 100, 390, 100, p.body);
   for (let i = 0; i < 100; i++) p.mutate([{ type: 'childList', target: news, addedNodes: [] }]);
   await advance(1000);
-  assert.equal(p.hits(), initialHits, 'unrelated feed updates do not recheck a cached bar');
+  assert.equal(p.hits(), afterRecheck, 'unrelated feed updates do not recheck a cached bar');
   p.document.dispatch('touchstart');
   p.bar.style.display = 'none';
   p.mutate([{ type: 'attributes', target: p.bar }]);
   await advance(5000);
-  assert.equal(p.hits(), initialHits, 'held finger blocks page geometry reads');
+  assert.equal(p.hits(), afterRecheck, 'held finger blocks page geometry reads');
   p.document.dispatch('touchend');
   for (let i = 0; i < 10; i++) { p.document.dispatch('scroll'); await advance(100); }
-  assert.equal(p.hits(), initialHits, 'nested/inertial scroll postpones pending checks');
+  assert.equal(p.hits(), afterRecheck, 'nested/inertial scroll postpones pending checks');
   await advance(1200);
   assert.deepEqual(p.signals.map(s => s.result), ['detected', 'absent'], 'confirmed hidden bar releases inset');
   p.bar.style.display = 'block';
@@ -458,6 +684,47 @@ function runtime() {
   assert.equal(late.signals.at(-1).result, 'absent', 'removal of cached element is detected');
   late.command('dispose');
 
+  const animated = page({ hidden: true });
+  await advance(300);
+  const article = animated.node('DIV', 0, 100, 390, 100, animated.body);
+  const firstPass = animated.hits();
+  for (let i = 0; i < 600; i++) {
+    animated.mutate([{ type: 'attributes', attributeName: i % 2 ? 'style' : 'class', target: article }]);
+    await advance(16);
+  }
+  const repeatHits = animated.hits() - firstPass;
+  assert.ok(repeatHits <= firstPass * 6, 'avoid a full bottom scan every 300 ms of unrelated animation');
+  console.log('600 animation batches, additional bottom hit tests=' + repeatHits);
+  animated.bar.style.display = 'block';
+  animated.mutate([{ type: 'attributes', target: animated.bar, attributeName: 'class' }]);
+  await advance(320);
+  assert.equal(animated.signals.at(-1).result, 'detected', 'a real bar preempts the fallback delay');
+  animated.command('dispose');
+
+  const anonymous = page({ hidden: true });
+  await advance(300);
+  const parent = anonymous.node('DIV', 0, 0, 390, 0, anonymous.body);
+  anonymous.bar.parentElement = parent;
+  anonymous.bar.tagName = 'DIV';
+  anonymous.bar.style.display = 'block';
+  anonymous.mutate([{ type: 'attributes', target: parent, attributeName: 'class' }]);
+  await advance(350);
+  assert.equal(anonymous.signals.at(-1).result, 'detected', 'unmarked overlays still get one quiet check');
+  anonymous.command('dispose');
+
+  const popup = page({ hidden: true });
+  await advance(300);
+  popup.bar.tagName = 'DIV';
+  popup.bar.style.display = 'block';
+  popup.mutate([{ type: 'attributes', target: popup.bar, attributeName: 'style' }]);
+  const moving = popup.node('DIV', 0, 0, 160, 30, popup.body);
+  for (let i = 0; i < 24; i++) {
+    popup.mutate([{ type: 'attributes', target: moving, attributeName: 'style' }]);
+    await advance(16);
+  }
+  assert.equal(popup.signals.at(-1).result, 'detected', 'a positioned popup preempts unrelated animation');
+  popup.command('dispose');
+
   const exhausted = page();
   let cost = 0; exhausted.performance.now = () => (cost += 5);
   await advance(10000);
@@ -489,6 +756,7 @@ function runtime() {
   a.coordinator.setVisible(true); await advance(60000);
   assert.equal(a.scripts.length, 0, 'default off installs nothing');
   a.coordinator.setEnabled(true);
+  assert.equal(a.scripts.length, 1, 'enabling installs the runtime only once');
   a.signal('detected'); assert.deepEqual(a.updates, [101]);
   const idleCalls = a.scripts.length; await advance(120000);
   assert.equal(a.scripts.length, idleCalls, 'native coordinator never polls');
@@ -496,6 +764,7 @@ function runtime() {
   assert.equal(a.updates.at(-1), 101, 'settings hide preserves geometry and detection');
   const settingsCalls = a.scripts.length; await advance(60000); assert.equal(a.scripts.length, settingsCalls);
   a.coordinator.setVisible(true);
+  assert.equal(a.scripts.length, settingsCalls + 1, 'return from settings requests only one validation');
   assert.deepEqual(a.updates, [101], 'return from settings never briefly collapses safe area');
   // A cover that only hides the page pauses detection but keeps the reserved space, so dismissing
   // it cannot resize the Web viewport. Only a surface that owns the bottom edge releases the space.

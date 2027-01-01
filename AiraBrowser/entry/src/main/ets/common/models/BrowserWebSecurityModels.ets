@@ -1,4 +1,5 @@
 export interface BrowserWebSecuritySettings {
+  // Strict mode upgrades public HTTP links and asks before falling back to HTTP.
   httpsFirstEnabled: boolean;
   safeBrowsingEnabled: boolean;
   javaScriptEnabled: boolean;
@@ -9,7 +10,7 @@ export interface BrowserWebRuntimeSecurityPolicy extends BrowserWebSecuritySetti
 }
 
 export const DEFAULT_BROWSER_WEB_SECURITY_SETTINGS: BrowserWebSecuritySettings = {
-  httpsFirstEnabled: true,
+  httpsFirstEnabled: false,
   safeBrowsingEnabled: false,
   javaScriptEnabled: true
 };

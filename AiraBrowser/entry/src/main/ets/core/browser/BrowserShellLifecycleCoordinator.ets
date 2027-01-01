@@ -66,7 +66,6 @@ import { BrowserWebScrollInteractionCoordinator } from './BrowserWebScrollIntera
 import { BrowserWebTopImmersionSessionCoordinator } from './BrowserWebTopImmersionSessionCoordinator';
 import { BrowserWindowAvoidAreaCoordinator } from './BrowserWindowAvoidAreaCoordinator';
 import { BrowserWindowContextPort } from './BrowserWindowContextCoordinator';
-import { BrowserMediaDiscoveryRuntimeContextFactory } from './media/BrowserMediaDiscoveryRuntimeContextFactory';
 import { ManualElementHideRuntimeCoordinator } from '../adblock/ManualElementHideRuntimeCoordinator';
 import { BrowserGestureOnboardingTopPromptState } from './BrowserGestureOnboardingPromptCoordinator';
 import { ElementInspectionSessionCoordinator } from './ElementInspectionSessionCoordinator';
@@ -174,7 +173,6 @@ export interface BrowserShellLifecycleDependencies {
   proxyAuthRefreshCoordinator: BrowserProxyAuthRefreshCoordinator;
   proxyRuntimeRefreshHost: BrowserProxyRuntimeRefreshHost;
   runtimeRefreshStateSink: BrowserRuntimeRefreshStateSink;
-  mediaDiscoveryRuntimeContextFactory: BrowserMediaDiscoveryRuntimeContextFactory;
   smartGripCoordinator: BrowserSmartGripCoordinator;
   webLayerGeometryStore: BrowserWebLayerGeometryStore;
   runtimeCoolingTickMs: number;
@@ -217,7 +215,7 @@ export class BrowserShellLifecycleCoordinator {
     this.applyRuntimeRetentionSettings(false);
     this.shell.syncWindowSafeInsets();
     this.refreshAppearanceState();
-    this.refreshExperimentState();
+    this.refreshExperimentSettings();
     this.dependencies.tabHomeCoordinator.refreshWallpaperPresentation();
     this.dependencies.tabHomeCoordinator.refreshAppearance();
     this.dependencies.customHomepageRuntimeCoordinator.start(true);
@@ -343,7 +341,9 @@ export class BrowserShellLifecycleCoordinator {
     this.shell.syncWindowSafeInsets();
     this.shell.scheduleWebSafeInsetSettleSync('page-show');
     this.refreshAppearanceState();
-    this.refreshExperimentState();
+    // The active surface receives the final configuration below, after site
+    // controls and any pending controller replacement have been applied.
+    this.applyExperimentState();
     this.dependencies.webTopImmersionSessionCoordinator.syncPolicy('page-show');
     this.bindProxyRuntimeRefreshUpdates();
     this.consumePendingProxyRuntimeRefresh();
@@ -380,7 +380,8 @@ export class BrowserShellLifecycleCoordinator {
   }
 
   refreshExperimentSettings(): void {
-    this.refreshExperimentState();
+    this.applyExperimentState();
+    this.dependencies.hostedRuntimeSurfacePort.updateCurrentActiveConfigFromHost();
   }
 
   private applyRuntimeRetentionSettings(syncRuntimeGraph: boolean): void {
@@ -480,7 +481,7 @@ export class BrowserShellLifecycleCoordinator {
         return;
       }
       if (scope === 'experiments') {
-        this.refreshExperimentState();
+        this.refreshExperimentSettings();
         this.consumePendingProxyRuntimeRefresh();
         const facts = this.shell.readFacts();
         this.dependencies.proxyAuthRefreshCoordinator.handleSettingsRefresh({
@@ -587,23 +588,18 @@ export class BrowserShellLifecycleCoordinator {
 
   private refreshAppearanceState(): void {
     const appearance = sharedPreferencesRepository.getPreferences().appearance;
-    this.dependencies.webScrollInteractionCoordinator.applyBottomToolbarScrollBehavior(
-      appearance.bottomToolbarScrollBehavior,
-      this.shell.readFacts().activeTabId
-    );
+    // The shell applies the effective behavior once, after selecting the active toolbar style.
     this.shell.applyAppearanceState({
       globalImmersionEnabled: appearance.globalImmersionEnabled,
       alwaysTopImmersionEnabled: appearance.alwaysTopImmersionEnabled
     });
   }
 
-  private refreshExperimentState(): void {
+  private applyExperimentState(): void {
     const settings = sharedPreferencesRepository.getPreferences().experiments;
     this.shell.applyExperimentSettings(settings);
-    this.dependencies.mediaDiscoveryRuntimeContextFactory.invalidate();
     this.dependencies.smartGripCoordinator.applyExperimentSettings(settings);
     this.dependencies.pullRefreshCoordinator.syncEnabled();
-    this.dependencies.hostedRuntimeSurfacePort.updateCurrentActiveConfigFromHost();
   }
 
   private bindSmartGripUpdates(): void {

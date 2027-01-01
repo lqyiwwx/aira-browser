@@ -1,3 +1,4 @@
+import { util } from '@kit.ArkTS';
 import {
   BrowserAppProxyProfile,
   BrowserAppProxyScheme,
@@ -208,6 +209,7 @@ export class AppProxySettingsViewModel {
       forceEnableWebZoom: current.forceEnableWebZoom,
       webBottomSafeAreaEnabled: current.webBottomSafeAreaEnabled,
       smartGripTabsActionsEnabled: current.smartGripTabsActionsEnabled,
+      forceExquisiteMaterial: current.forceExquisiteMaterial,
       webVideoTakeoverEnabled: current.webVideoTakeoverEnabled,
       novelModeEnabled: current.novelModeEnabled,
       novelAutoTakeoverEnabled: current.novelAutoTakeoverEnabled,
@@ -248,6 +250,14 @@ export class AppProxySettingsViewModel {
     const port = this.parsePort(draft.portText);
     if (port <= 0 || port > 65535) {
       return { valid: false, message: $r('app.string.settings_app_proxy_validation_port') };
+    }
+    if (draft.scheme === 'socks5') {
+      const encoder = util.TextEncoder.create('utf-8');
+      const userBytes = encoder.encodeInto(draft.username.trim()).length;
+      const passwordBytes = encoder.encodeInto(draft.password).length;
+      if ((userBytes === 0) !== (passwordBytes === 0) || userBytes > 255 || passwordBytes > 255) {
+        return { valid: false, message: $r('app.string.settings_app_proxy_validation_socks_credentials') };
+      }
     }
     return { valid: true, message: '' };
   }
@@ -328,6 +338,7 @@ export class AppProxySettingsViewModel {
       forceEnableWebZoom: current.forceEnableWebZoom,
       webBottomSafeAreaEnabled: current.webBottomSafeAreaEnabled,
       smartGripTabsActionsEnabled: current.smartGripTabsActionsEnabled,
+      forceExquisiteMaterial: current.forceExquisiteMaterial,
       webVideoTakeoverEnabled: current.webVideoTakeoverEnabled,
       novelModeEnabled: current.novelModeEnabled,
       novelAutoTakeoverEnabled: current.novelAutoTakeoverEnabled,
@@ -348,6 +359,7 @@ export class AppProxySettingsViewModel {
       forceEnableWebZoom: current.forceEnableWebZoom,
       webBottomSafeAreaEnabled: current.webBottomSafeAreaEnabled,
       smartGripTabsActionsEnabled: current.smartGripTabsActionsEnabled,
+      forceExquisiteMaterial: current.forceExquisiteMaterial,
       webVideoTakeoverEnabled: current.webVideoTakeoverEnabled,
       novelModeEnabled: current.novelModeEnabled,
       novelAutoTakeoverEnabled: current.novelAutoTakeoverEnabled,

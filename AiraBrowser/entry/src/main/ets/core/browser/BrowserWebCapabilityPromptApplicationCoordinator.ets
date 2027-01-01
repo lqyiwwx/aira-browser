@@ -27,7 +27,7 @@ import {
   PendingSslErrorState
 } from './BrowserShellRuntimeContracts';
 import { BrowserWebDialogQueueKind } from './BrowserWebDialogQueue';
-import { WebRuntimeBridge, WebSslWarningModel } from '../web/WebRuntimeBridge';
+import { WebFileSelectorPlan, WebRuntimeBridge, WebSslWarningModel } from '../web/WebRuntimeBridge';
 import {
   BrowserHttpsFirstFailureDecision,
   BrowserHttpsFirstPreparedFallback,
@@ -411,12 +411,16 @@ export class BrowserWebCapabilityPromptApplicationCoordinator {
   }
 
   handleShowFileSelector(tabId: string, event: OnShowFileSelectorEvent): boolean {
+    const plan = this.dependencies.webRuntimeBridge.buildFileSelectorPlan(event.fileSelector);
+    if (plan === undefined) {
+      return false;
+    }
     this.emitMessage('helper', resolveAppResourceText($r('app.string.file_picker_opening')));
     this.dependencies.backgroundSessionSyncCoordinator.protect(
       tabId,
       '网页文件选择器打开中，暂不回收 runtime。'
     );
-    void this.openWebFileSelector(tabId, event);
+    void this.openWebFileSelector(tabId, event, plan);
     return true;
   }
 
@@ -515,27 +519,10 @@ export class BrowserWebCapabilityPromptApplicationCoordinator {
       event.handler.handleCancel(true);
       return;
     }
-    const httpsFirstDecision = sharedBrowserHttpsFirstNavigationService.resolveSslFailureDecision(tabId, {
-      requestUrl: event.url,
-      isMainFrame: event.isMainFrame,
-      isFatalError: event.isFatalError,
-      navigationId: navigationDecision?.navigationId ?? 0
-    });
-    if (httpsFirstDecision.action !== 'normal_failure') {
-      event.handler.handleCancel(true);
-      if (httpsFirstDecision.delivery === 'suppress_duplicate') {
-        return;
-      }
-      if (httpsFirstDecision.action === 'automatic_http_fallback') {
-        const preparedFallback = sharedBrowserHttpsFirstNavigationService.prepareFallback(
-          tabId,
-          httpsFirstDecision.attemptId
-        );
-        this.scheduleHttpFallback(preparedFallback);
-        return;
-      }
-      this.handleHttpsFirstFallbackDecision(tabId, httpsFirstDecision);
-      return;
+    if (navigationDecision !== undefined && sharedBrowserHttpsFirstNavigationService.cancelUpgradeForCertificateError(
+      tabId, event.url, navigationDecision.navigationId
+    )) {
+      this.clearPendingHttpsFirstFallback(tabId);
     }
     const decision = this.sslErrorPolicyService.decide({
       tabId: tabId,
@@ -620,7 +607,7 @@ export class BrowserWebCapabilityPromptApplicationCoordinator {
     this.presentPendingHttpsFirstFallback(tabId);
   }
 
-  handleNavigationStarted(tabId: string): void {
+  clearStaleHttpsFallbackWarning(tabId: string): void {
     const pending = this.pendingHttpsFirstFallbackByTabId[tabId];
     if (pending !== undefined &&
       !sharedBrowserHttpsFirstNavigationService.isAttemptCurrent(tabId, pending.decision.attemptId)) {
@@ -795,11 +782,12 @@ export class BrowserWebCapabilityPromptApplicationCoordinator {
   }
 
 
-  private async openWebFileSelector(tabId: string, event: OnShowFileSelectorEvent): Promise<void> {
+  private async openWebFileSelector(tabId: string, event: OnShowFileSelectorEvent,
+    plan: WebFileSelectorPlan): Promise<void> {
     try {
       const selection = await this.fileSelectorPolicyService.pickUris(
         this.sink.resolveAbilityContext(),
-        this.dependencies.webRuntimeBridge.buildFileSelectorPlan(event.fileSelector)
+        plan
       );
       event.result.handleFileList(selection.uris);
       this.emitMessage('helper', selection.helperMessage);

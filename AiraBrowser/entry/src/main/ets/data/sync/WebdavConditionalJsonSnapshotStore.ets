@@ -1,3 +1,5 @@
+import { AiraSyncSnapshotJson } from '../../services/sync/AiraSyncSnapshotJson';
+import { AiraSystemHttpRequest } from '../../services/network/AiraSystemHttpRequest';
 import http from '@ohos.net.http';
 import buffer from '@ohos.buffer';
 import { AiraSyncWebdavConfig } from '../../common/models/AiraSyncModels';
@@ -34,7 +36,7 @@ export interface WebdavConditionalJsonSnapshotOptions<T extends Object> {
   sourceLabel: string;
   operationLabel: string;
   writeConflictError: string;
-  parse: (payload: string, sourceLabel: string) => T;
+  parse: (payload: string, sourceLabel: string) => Promise<T>;
 }
 
 export interface WebdavConditionalJsonRemoteState<T extends Object> {
@@ -72,7 +74,7 @@ export class WebdavConditionalJsonSnapshotStore<T extends Object> {
       return { snapshot: null, revision: '' };
     }
     return {
-      snapshot: this.parseSnapshot(response.body),
+      snapshot: await this.parseSnapshot(response.body),
       revision: this.headerValue(response.headers, 'etag')
     };
   }
@@ -90,17 +92,18 @@ export class WebdavConditionalJsonSnapshotStore<T extends Object> {
     await this.ensureRemoteLayout();
     const conditionalWriteSupport = await this.ensureConditionalWriteSupport();
     const createMode = conditionalWriteSupport.createMode;
+    const payload = await AiraSyncSnapshotJson.stringify(snapshot);
     let response: WebdavConditionalJsonResponse;
     if (conditionalWriteSupport.lockSerialized) {
       response = await this.writeSnapshotWithLock(
         this.options.filePath,
-        JSON.stringify(snapshot),
+        payload,
         expectedRevision.trim()
       );
     } else if (expectedRevision.trim().length <= 0 && createMode === 'move-no-overwrite') {
       response = await this.createWithMoveNoOverwrite(
         this.options.filePath,
-        JSON.stringify(snapshot)
+        payload
       );
     } else {
       let conditionalHeaders: Record<string, string>;
@@ -115,7 +118,7 @@ export class WebdavConditionalJsonSnapshotStore<T extends Object> {
       response = await this.request(
         'PUT',
         this.options.filePath,
-        JSON.stringify(snapshot),
+        payload,
         conditionalHeaders
       );
     }
@@ -127,8 +130,8 @@ export class WebdavConditionalJsonSnapshotStore<T extends Object> {
     if (revision.length <= 0) {
       const readBack = await this.request('GET', this.options.filePath);
       this.assertSuccess(readBack, this.options.filePath);
-      const readBackSnapshot = this.parseSnapshot(readBack.body);
-      if (JSON.stringify(readBackSnapshot) !== JSON.stringify(snapshot)) {
+      const readBackSnapshot = await this.parseSnapshot(readBack.body);
+      if (await AiraSyncSnapshotJson.stringify(readBackSnapshot) !== payload) {
         throw new Error(`WebDAV ${this.options.operationLabel}写入后回读内容不一致。`);
       }
       revision = this.headerValue(readBack.headers, 'etag');
@@ -187,7 +190,7 @@ export class WebdavConditionalJsonSnapshotStore<T extends Object> {
   }
 
   private async requestLock(path: string): Promise<WebdavConditionalJsonResponse> {
-    const request = http.createHttp();
+    const request = new AiraSystemHttpRequest('webdav_sync');
     try {
       const response = await request.request(this.buildUrl(path), {
         method: 'LOCK' as http.RequestMethod,
@@ -214,7 +217,7 @@ export class WebdavConditionalJsonSnapshotStore<T extends Object> {
   }
 
   private async requestUnlock(path: string, token: string): Promise<WebdavConditionalJsonResponse> {
-    const request = http.createHttp();
+    const request = new AiraSystemHttpRequest('webdav_sync');
     try {
       const response = await request.request(this.buildUrl(path), {
         method: 'UNLOCK' as http.RequestMethod,
@@ -269,7 +272,7 @@ export class WebdavConditionalJsonSnapshotStore<T extends Object> {
     destinationPath: string,
     overwrite: boolean
   ): Promise<WebdavConditionalJsonResponse> {
-    const request = http.createHttp();
+    const request = new AiraSystemHttpRequest('webdav_sync');
     try {
       const response = await request.request(this.buildUrl(sourcePath), {
         method: 'MOVE' as http.RequestMethod,
@@ -519,7 +522,7 @@ export class WebdavConditionalJsonSnapshotStore<T extends Object> {
     ].join('|');
   }
 
-  private parseSnapshot(payload: string): T {
+  private parseSnapshot(payload: string): Promise<T> {
     return this.options.parse(payload, this.options.sourceLabel);
   }
 
@@ -543,7 +546,7 @@ export class WebdavConditionalJsonSnapshotStore<T extends Object> {
     body?: string,
     additionalHeaders: Record<string, string> = {}
   ): Promise<WebdavConditionalJsonResponse> {
-    const request = http.createHttp();
+    const request = new AiraSystemHttpRequest('webdav_sync');
     try {
       const response = await request.request(this.buildUrl(path), {
         method: this.toRequestMethod(method),

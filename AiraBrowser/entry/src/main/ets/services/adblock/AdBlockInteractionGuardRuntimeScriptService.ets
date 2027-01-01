@@ -1,18 +1,5 @@
-export class AdBlockInteractionGuardRuntimeScriptService {
-  buildDocumentStartScriptItem(): ScriptItem {
-    return {
-      script: this.buildDocumentStartScript(),
-      scriptRules: ['.*']
-    };
-  }
-
-  buildDocumentStartScript(): string {
-    return `
-;(function airaAdBlockInteractionGuardDocumentStart() {
-  var guardKey = '__airaAdBlockInteractionGuardRuntime';
-  if (window[guardKey]) {
-    return;
-  }
+export const AD_BLOCK_INTERACTION_GUARD_INSTALLER: string = `
+function installInteractionGuard(allowed) {
   var cosmeticRuntimeKey = '__airaAdBlockCosmeticRuntime';
   var eventPoint = function(event) {
     try {
@@ -85,7 +72,7 @@ export class AdBlockInteractionGuardRuntimeScriptService {
     return false;
   };
   var guardFilteredSlotEvent = function(event) {
-    if (!shouldGuard(event)) {
+    if (!shouldGuard(event) || !allowed()) {
       return;
     }
     var eventType = String(event && event.type ? event.type : 'event');
@@ -95,10 +82,10 @@ export class AdBlockInteractionGuardRuntimeScriptService {
     try { event.stopImmediatePropagation(); } catch (error) {}
     try { event.stopPropagation(); } catch (error) {}
     try {
-      var bridge = window.__airaAdBlockNativeBridge;
+      var bridge = window.__airaUserScriptNativeBridge;
       var runtime = window[cosmeticRuntimeKey];
-      if (bridge && typeof bridge.onCosmeticHidden === 'function' && runtime) {
-        bridge.onCosmeticHidden(JSON.stringify({
+      if (bridge && typeof bridge.adBlockCosmeticHidden === 'function' && runtime) {
+        bridge.adBlockCosmeticHidden(JSON.stringify({
           count: 0,
           hiddenElementCount: 0,
           placeholderCollapsedCount: 0,
@@ -126,10 +113,10 @@ export class AdBlockInteractionGuardRuntimeScriptService {
       try { window.addEventListener(type, guardFilteredSlotEvent, true); } catch (innerError) {}
     }
   });
-  window[guardKey] = {
-    listener: guardFilteredSlotEvent,
-    listenerTypes: listenerTypes
+  return function () {
+    listenerTypes.forEach(function (type) {
+      window.removeEventListener(type, guardFilteredSlotEvent, true);
+    });
   };
-})();`;
-  }
 }
+`;

@@ -1,10 +1,17 @@
+import { FloatingGlassMaterialSurface } from '../common/FloatingGlassMaterialSurface';
 import { hasAppResourceText } from '../../../core/resources/AppResourceText';
 import {
   ExternalNavigationAppOpenPolicy,
   SitePermissionKind,
   SitePermissionRule
 } from '../../../common/models/BrowserModels';
-import { showCenteredAlertDialog } from '../common/CenteredDialogSurface';
+import {
+  CENTERED_DIALOG_CORNER_RADIUS_VP,
+  resolveCenteredDialogControllerWidth,
+  resolveCenteredDialogSurfaceColor,
+  showCenteredAlertDialog
+} from '../common/CenteredDialogSurface';
+import { WebAppUrlEditDialog } from '../webapps/WebAppAddressEditor';
 import {
   BrowserBoundaryRouteState,
   isPrivateBoundaryRoute
@@ -38,8 +45,6 @@ import { sharedWebAppInstallRepository } from '../../../data/webapps/WebAppInsta
 import { WebAppDetailSettingsScreen } from './WebAppDetailSettingsScreen';
 import { WebAppSettingsScreen } from './WebAppSettingsScreen';
 import { SettingsHdsScaffold } from './SettingsHdsScaffold';
-import { HdsImmersiveMaterialSurface } from '../common/HdsImmersiveMaterialSurface';
-import { isHdsMaterialAvailable } from '../common/HdsImmersiveMaterialTokens';
 import {
   SettingsGroupCard,
   SettingsGroupDivider,
@@ -91,12 +96,33 @@ export struct SettingsWebAppsDetailPanel {
   @State private sessionSnapshot: WebAppSettingsSessionSnapshot = this.sessionCoordinator.snapshot();
   @State private sessionReady: boolean = false;
 
+  private urlDialog: CustomDialogController = new CustomDialogController({
+    alignment: DialogAlignment.Center,
+    builder: WebAppUrlEditDialog({
+      shortcutId: this.sessionSnapshot.detailState.shortcutId,
+      initialUrl: this.sessionSnapshot.detailState.launchUrl,
+      onSave: (id: string, initial: string, url: string) => this.saveLaunchUrl(id, initial, url)
+    }),
+    customStyle: false,
+    backgroundColor: resolveCenteredDialogSurfaceColor(),
+    backgroundBlurStyle: BlurStyle.NONE,
+    cornerRadius: CENTERED_DIALOG_CORNER_RADIUS_VP,
+    width: resolveCenteredDialogControllerWidth('s'),
+    autoCancel: true,
+    onWillDismiss: (action: DismissDialogAction) => {
+      if (!this.sessionSnapshot.operationBusy) {
+        action.dismiss();
+      }
+    }
+  });
+
   aboutToAppear(): void {
     this.bindSession();
     this.activateEntry();
   }
 
   aboutToDisappear(): void {
+    this.urlDialog.close();
     this.unbindSession();
     this.sessionCoordinator.dispose();
   }
@@ -164,8 +190,13 @@ export struct SettingsWebAppsDetailPanel {
       onBack: () => {
         this.onBack?.();
       },
+      canEditUrl: this.sessionSnapshot.status === 'ready' && !this.sessionSnapshot.operationBusy,
+      onEditUrl: (): void => { this.urlDialog.open(); },
       onDefaultFullscreenChange: (enabled: boolean) => {
         this.runEnabledAction('set_default_fullscreen', enabled);
+      },
+      onToggleForceDarkDisabled: (disabled: boolean) => {
+        this.runEnabledAction('set_force_dark_disabled', disabled);
       },
       onTogglePrivateSite: (enabled: boolean) => {
         this.runEnabledAction('set_private_site', enabled);
@@ -363,29 +394,28 @@ export struct SettingsWebAppsDetailPanel {
   private buildEmbeddedBackHeader(title: ResourceStr) {
     Row({ space: 10 }) {
       Stack({ alignContent: Alignment.Center }) {
-        if (isHdsMaterialAvailable()) {
-          HdsImmersiveMaterialSurface({
-            plateWidth: 36,
-            plateHeight: 36,
-            plateRadius: 18
-          })
-        }
-        Button() {
+        FloatingGlassMaterialSurface({
+          surfaceWidth: 36,
+          surfaceHeight: 36,
+          surfaceRadius: 18,
+          materialEnabled: true,
+          fallbackColor: this.headerButtonBackground
+        }) {
           SymbolGlyph($r('sys.symbol.chevron_left'))
             .fontSize(18)
             .fontWeight(FontWeight.Bold)
             .fontColor([this.secondaryTextColor])
         }
-        .width(36)
-        .height(36)
-        .type(ButtonType.Circle)
-        // The material paints the surface; the opaque fill would hide it.
-        .backgroundColor(isHdsMaterialAvailable() ?
-          $r('sys.color.ohos_id_color_background_transparent') : this.headerButtonBackground)
-        .stateEffect(true)
-        .onClick(() => {
-          this.onBack?.();
-        })
+        Button()
+          .width(36)
+          .height(36)
+          .type(ButtonType.Circle)
+          .backgroundColor(Color.Transparent)
+          .stateEffect(true)
+          .accessibilityText($r('app.string.settings_back_to_previous'))
+          .onClick(() => {
+            this.onBack?.();
+          })
       }
       .width(36)
       .height(36)
@@ -443,9 +473,19 @@ export struct SettingsWebAppsDetailPanel {
     return 'invalid';
   }
 
+  private async saveLaunchUrl(id: string, initial: string, url: string): Promise<boolean> {
+    const action = new WebAppSettingsSessionAction('set_launch_url');
+    action.shortcutId = id;
+    action.expectedLaunchUrl = initial;
+    action.launchUrl = url;
+    const result = await this.sessionCoordinator.action(action);
+    this.handleActionResult(result);
+    return result.changed;
+  }
+
   private runEnabledAction(
     kind: 'set_default_fullscreen' |
-      'set_private_site' | 'set_preserve_cookies',
+      'set_private_site' | 'set_preserve_cookies' | 'set_force_dark_disabled',
     enabled: boolean
   ): void {
     const action = new WebAppSettingsSessionAction(kind);

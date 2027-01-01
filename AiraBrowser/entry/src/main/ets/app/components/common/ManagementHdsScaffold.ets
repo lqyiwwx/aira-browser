@@ -6,18 +6,16 @@ import {
   DividerShowType,
   HdsNavDestination,
   HdsNavDestinationTitleMode,
-  hdsMaterial,
   IconStyleMode,
   ScrollEffectType,
   TitleSize
 } from '@kit.UIDesignKit';
 import { LengthMetrics, window } from '@kit.ArkUI';
 import { BROWSER_THEME_STORAGE_RESOLVED_MODE_KEY } from '../../../core/theme/BrowserThemeStorageKeys';
+import { BROWSER_EXQUISITE_MATERIAL_KEY, resolveHdsMaterialEffect } from '../../../core/theme/BrowserMaterialPolicy';
 import { resolveWindowTopSafeInsetVp } from '../../../core/browser/BrowserWindowAvoidAreaCoordinator';
 import { AiraIcon } from './AiraIcon';
 import { FloatingGlassMaterialSurface } from './FloatingGlassMaterialSurface';
-import { HdsImmersiveMaterialSurface } from './HdsImmersiveMaterialSurface';
-import { isHdsMaterialAvailable } from './HdsImmersiveMaterialTokens';
 import { SettingsHeaderBlurScope } from '../settings/SettingsLayout';
 import { SettingsHeaderScrollRegistry } from '../settings/SettingsHeaderScrollRegistry';
 import { BROWSER_SHEET_BLUR_SCROLL_RANGE_VP } from '../browser/BrowserModalBottomSheet';
@@ -48,8 +46,6 @@ const MANAGEMENT_TITLE_ACTION_TOP_INSET: number = 8;
 const MANAGEMENT_TITLE_ACTION_GAP: number = 8;
 const MANAGEMENT_IMMERSIVE_TITLE_HEIGHT: number = 40;
 const MANAGEMENT_IMMERSIVE_TITLE_HORIZONTAL_GAP: number = 12;
-const MANAGEMENT_TITLE_ACTION_SHADOW_RADIUS: number = 28;
-const MANAGEMENT_TITLE_ACTION_SHADOW_OFFSET_Y: number = 6;
 
 export function resolveManagementImmersiveTitleBottomInset(topSafeInsetVp: number): number {
   return Math.max(0, Math.ceil(topSafeInsetVp)) + MANAGEMENT_TITLE_ACTION_TOP_INSET +
@@ -58,6 +54,7 @@ export function resolveManagementImmersiveTitleBottomInset(topSafeInsetVp: numbe
 
 @Component
 export struct ManagementHdsScaffold {
+  @StorageProp(BROWSER_EXQUISITE_MATERIAL_KEY) private exquisiteMaterial: boolean = false;
   @StorageProp(BROWSER_THEME_STORAGE_RESOLVED_MODE_KEY) private storedResolvedThemeMode: string = 'light';
   @Prop title: ResourceStr = '';
   @Prop backIconKind: ManagementHdsBackIconKind = 'close';
@@ -203,10 +200,7 @@ export struct ManagementHdsScaffold {
               }
             }
           },
-          systemMaterialEffect: {
-            materialType: hdsMaterial.MaterialType.ADAPTIVE,
-            materialLevel: hdsMaterial.MaterialLevel.ADAPTIVE
-          }
+          systemMaterialEffect: resolveHdsMaterialEffect(this.exquisiteMaterial)
         }
         })
         .titleMode(HdsNavDestinationTitleMode.MINI)
@@ -298,32 +292,28 @@ export struct ManagementHdsScaffold {
   @Builder
   private buildGlassBackButton() {
     Stack({ alignContent: Alignment.Center }) {
-      this.buildTitleActionShadowCaster()
       FloatingGlassMaterialSurface({
         surfaceWidth: MANAGEMENT_TITLE_ACTION_SIZE,
         surfaceHeight: MANAGEMENT_TITLE_ACTION_SIZE,
         surfaceRadius: MANAGEMENT_TITLE_ACTION_SIZE / 2,
         tintColor: resolveFloatingGlassMaterialTintForMode(this.storedResolvedThemeMode),
         materialEnabled: true,
-        hostMaterialActive: this.shouldUseHdsMaterial()
+        fallbackShadow: this.elevateTitleActions ? ShadowStyle.OUTER_DEFAULT_SM : undefined
       }) {
-        if (this.shouldUseHdsMaterial()) {
-          this.buildTitleActionMaterialPlate()
+        if (this.backIconKind === 'close') {
+          SymbolGlyph($r('sys.symbol.xmark'))
+            .fontSize(MANAGEMENT_TITLE_ACTION_ICON_SIZE)
+            .fontWeight(FontWeight.Medium)
+            .fontColor([this.primaryTextColor])
+        } else {
+          AiraIcon({
+            airaIconId: 'browser.toolbar.back',
+            iconSize: MANAGEMENT_TITLE_ACTION_ICON_SIZE,
+            iconColor: this.primaryTextColor
+          })
         }
-        Button() {
-          if (this.backIconKind === 'close') {
-            SymbolGlyph($r('sys.symbol.xmark'))
-              .fontSize(MANAGEMENT_TITLE_ACTION_ICON_SIZE)
-              .fontWeight(FontWeight.Medium)
-              .fontColor([this.primaryTextColor])
-          } else {
-            AiraIcon({
-              airaIconId: 'browser.toolbar.back',
-              iconSize: MANAGEMENT_TITLE_ACTION_ICON_SIZE,
-              iconColor: this.primaryTextColor
-            })
-          }
-        }
+      }
+      Button()
         .width('100%')
         .height('100%')
         .type(ButtonType.Normal)
@@ -334,7 +324,6 @@ export struct ManagementHdsScaffold {
         .onClick(() => {
           this.onBack();
         })
-      }
     }
     .width(MANAGEMENT_TITLE_ACTION_SIZE)
     .height(MANAGEMENT_TITLE_ACTION_SIZE)
@@ -370,24 +359,20 @@ export struct ManagementHdsScaffold {
   @Builder
   private buildGlassMenuAction(menuAction: ManagementHdsMenuAction) {
     Stack({ alignContent: Alignment.Center }) {
-      this.buildTitleActionShadowCaster()
       FloatingGlassMaterialSurface({
         surfaceWidth: MANAGEMENT_TITLE_ACTION_SIZE,
         surfaceHeight: MANAGEMENT_TITLE_ACTION_SIZE,
         surfaceRadius: MANAGEMENT_TITLE_ACTION_SIZE / 2,
         tintColor: resolveFloatingGlassMaterialTintForMode(this.storedResolvedThemeMode),
         materialEnabled: true,
-        hostMaterialActive: this.shouldUseHdsMaterial()
+        fallbackShadow: this.elevateTitleActions ? ShadowStyle.OUTER_DEFAULT_SM : undefined
       }) {
-        if (this.shouldUseHdsMaterial()) {
-          this.buildTitleActionMaterialPlate()
-        }
-        Button() {
-          SymbolGlyph(this.resolveMenuActionIcon(menuAction))
-            .fontSize(MANAGEMENT_TITLE_ACTION_ICON_SIZE)
-            .fontWeight(FontWeight.Medium)
-            .fontColor([this.primaryTextColor])
-        }
+        SymbolGlyph(this.resolveMenuActionIcon(menuAction))
+          .fontSize(MANAGEMENT_TITLE_ACTION_ICON_SIZE)
+          .fontWeight(FontWeight.Medium)
+          .fontColor([this.primaryTextColor])
+      }
+      Button()
         .width('100%')
         .height('100%')
         .type(ButtonType.Normal)
@@ -401,7 +386,6 @@ export struct ManagementHdsScaffold {
             menuAction.action();
           }
         })
-      }
     }
     .width(MANAGEMENT_TITLE_ACTION_SIZE)
     .height(MANAGEMENT_TITLE_ACTION_SIZE)
@@ -410,25 +394,21 @@ export struct ManagementHdsScaffold {
   @Builder
   private buildGlassOverflowAction() {
     Stack({ alignContent: Alignment.Center }) {
-      this.buildTitleActionShadowCaster()
       FloatingGlassMaterialSurface({
         surfaceWidth: MANAGEMENT_TITLE_ACTION_SIZE,
         surfaceHeight: MANAGEMENT_TITLE_ACTION_SIZE,
         surfaceRadius: MANAGEMENT_TITLE_ACTION_SIZE / 2,
         tintColor: resolveFloatingGlassMaterialTintForMode(this.storedResolvedThemeMode),
         materialEnabled: true,
-        hostMaterialActive: this.shouldUseHdsMaterial()
+        fallbackShadow: this.elevateTitleActions ? ShadowStyle.OUTER_DEFAULT_SM : undefined
       }) {
-        if (this.shouldUseHdsMaterial()) {
-          this.buildTitleActionMaterialPlate()
-        }
-        Button() {
-          AiraIcon({
-            airaIconId: 'browser.toolbar.more',
-            iconSize: MANAGEMENT_TITLE_ACTION_ICON_SIZE,
-            iconColor: this.primaryTextColor
-          })
-        }
+        AiraIcon({
+          airaIconId: 'browser.toolbar.more',
+          iconSize: MANAGEMENT_TITLE_ACTION_ICON_SIZE,
+          iconColor: this.primaryTextColor
+        })
+      }
+      Button()
         .width('100%')
         .height('100%')
         .type(ButtonType.Normal)
@@ -437,7 +417,6 @@ export struct ManagementHdsScaffold {
         .stateEffect(true)
         .accessibilityText($r('app.string.settings_more_actions'))
         .bindMenu(this.buildOverflowMenu())
-      }
     }
     .width(MANAGEMENT_TITLE_ACTION_SIZE)
     .height(MANAGEMENT_TITLE_ACTION_SIZE)
@@ -492,18 +471,14 @@ export struct ManagementHdsScaffold {
   @Builder
   private buildGlassPrivateIndicator() {
     Stack({ alignContent: Alignment.Center }) {
-      this.buildTitleActionShadowCaster()
       FloatingGlassMaterialSurface({
         surfaceWidth: MANAGEMENT_TITLE_ACTION_SIZE,
         surfaceHeight: MANAGEMENT_TITLE_ACTION_SIZE,
         surfaceRadius: MANAGEMENT_TITLE_ACTION_SIZE / 2,
         tintColor: resolveFloatingGlassMaterialTintForMode(this.storedResolvedThemeMode),
         materialEnabled: true,
-        hostMaterialActive: this.shouldUseHdsMaterial()
+        fallbackShadow: this.elevateTitleActions ? ShadowStyle.OUTER_DEFAULT_SM : undefined
       }) {
-        if (this.shouldUseHdsMaterial()) {
-          this.buildTitleActionMaterialPlate()
-        }
         SymbolGlyph($r('sys.symbol.lock_fill'))
           .fontSize(MANAGEMENT_TITLE_ACTION_ICON_SIZE)
           .fontWeight(FontWeight.Medium)
@@ -563,55 +538,6 @@ export struct ManagementHdsScaffold {
       return (this.useTopSafeInset ? this.resolveTopSafeInset() : 0) + MANAGEMENT_TITLE_ACTION_TOP_INSET;
     }
     return MANAGEMENT_TITLE_ACTION_TOP_INSET;
-  }
-
-  /**
-   * Backplate that carries the immersive light-sense material behind a title-bar action.
-   * A cluster renders it first so HDS materializes onto the button without owning any of
-   * the button's own gestures.
-   */
-  @Builder
-  private buildTitleActionMaterialPlate() {
-    HdsImmersiveMaterialSurface({
-      plateWidth: MANAGEMENT_TITLE_ACTION_SIZE,
-      plateHeight: MANAGEMENT_TITLE_ACTION_SIZE,
-      plateRadius: MANAGEMENT_TITLE_ACTION_SIZE / 2
-    })
-  }
-
-  private shouldUseHdsMaterial(): boolean {
-    return isHdsMaterialAvailable();
-  }
-
-  @Builder
-  private buildTitleActionShadowCaster() {
-    // The cast fill is near-opaque on purpose, to lift a button off scrolled content. Behind
-    // the immersive material it would instead be the sampled backdrop, turning the glass into
-    // a flat disc, so the material-backed case draws no caster and lets the material be the
-    // surface (the same trade the floating bottom chrome makes).
-    if (this.elevateTitleActions && !this.shouldUseHdsMaterial()) {
-      Stack()
-        .width(MANAGEMENT_TITLE_ACTION_SIZE)
-        .height(MANAGEMENT_TITLE_ACTION_SIZE)
-        .borderRadius(MANAGEMENT_TITLE_ACTION_SIZE / 2)
-        .backgroundColor(this.resolveTitleActionShadowFill())
-        .shadow(this.resolveTitleActionShadow())
-        .position({ x: 0, y: 0 })
-        .hitTestBehavior(HitTestMode.None)
-    }
-  }
-
-  private resolveTitleActionShadowFill(): ResourceColor {
-    return this.storedResolvedThemeMode === 'dark' ? '#F22C2C2C' : '#F7FFFFFF';
-  }
-
-  private resolveTitleActionShadow(): ShadowOptions {
-    return {
-      radius: MANAGEMENT_TITLE_ACTION_SHADOW_RADIUS,
-      color: this.storedResolvedThemeMode === 'dark' ? '#59000000' : '#2A000000',
-      offsetX: 0,
-      offsetY: MANAGEMENT_TITLE_ACTION_SHADOW_OFFSET_Y
-    };
   }
 
   private shouldShowTrailingActions(): boolean {

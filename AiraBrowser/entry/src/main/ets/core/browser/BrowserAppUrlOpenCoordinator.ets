@@ -294,7 +294,7 @@ export class BrowserAppUrlOpenCoordinator {
       this.dependencies.addressDisplayCoordinator.resolveCommittedDisplay(state.activeTabId, plan.url)
     );
     this.dependencies.recentActionManager.recordOperate(Date.now());
-    this.registerBrowserGeneratedHttpsAttempt(state.activeTabId, plan);
+    this.prepareHttpsNavigation(state.activeTabId, plan);
     if (this.dependencies.offlineFastFailureCoordinator.applyIfNeeded(state.activeTabId, plan.url)) {
       this.host.applyMessage('error', this.host.getOpenErrorMessage());
       return;
@@ -337,11 +337,13 @@ export class BrowserAppUrlOpenCoordinator {
       initialTitle: resolvedTitle,
       options: options,
       runtimeOptions: this.buildForegroundRuntimeOptions(),
-      prepareCreatedTab: plan.prepareCreatedTab
+      prepareCreatedTab: (tabId: string): void => {
+        this.prepareHttpsNavigation(tabId, plan);
+        plan.prepareCreatedTab?.(tabId);
+      }
     };
     if (this.canCreateForegroundTabWithoutAsyncBoundary(options)) {
       const createdTabId = this.dependencies.foregroundTabCreationCoordinator.createNewTabNow(request);
-      this.registerBrowserGeneratedHttpsAttempt(createdTabId, plan);
       this.primeExternalForegroundNavigation(createdTabId, plan);
     } else {
       this.executeForegroundTabCreationRequest(plan, request);
@@ -368,7 +370,7 @@ export class BrowserAppUrlOpenCoordinator {
       this.resolveCreateOptions(plan)
     );
     const createdTab = transition.tabs[transition.tabs.length - 1];
-    this.registerBrowserGeneratedHttpsAttempt(createdTab.id, plan);
+    this.prepareHttpsNavigation(createdTab.id, plan);
     this.host.applyTabCreationState({ tabs: transition.tabs });
     this.dependencies.tabSwitchCoordinator.synchronizeWebTabsAndPreviewAssets();
     this.host.applyTabCreationState({
@@ -393,7 +395,10 @@ export class BrowserAppUrlOpenCoordinator {
       initialTitle: resolvedTitle,
       options: this.resolveCreateOptions(plan),
       runtimeOptions: this.buildForegroundRuntimeOptions(),
-      prepareCreatedTab: plan.prepareCreatedTab
+      prepareCreatedTab: (tabId: string): void => {
+        this.prepareHttpsNavigation(tabId, plan);
+        plan.prepareCreatedTab?.(tabId);
+      }
     };
     this.executeForegroundTabCreationRequest(plan, request);
   }
@@ -412,7 +417,6 @@ export class BrowserAppUrlOpenCoordinator {
     void this.settleWebContextMenuBeforePreview(plan.source)
       .then((): Promise<string> => this.dependencies.foregroundTabCreationCoordinator.createNewTab(request))
       .then((createdTabId: string): void => {
-        this.registerBrowserGeneratedHttpsAttempt(createdTabId, plan);
         this.primeExternalForegroundNavigation(createdTabId, plan);
         hilog.info(
           BROWSER_HOME_SUBMIT_DIAGNOSTIC_DOMAIN,
@@ -673,7 +677,7 @@ export class BrowserAppUrlOpenCoordinator {
     };
   }
 
-  private registerBrowserGeneratedHttpsAttempt(tabId: string, plan: BrowserAppUrlOpenPlan): void {
+  private prepareHttpsNavigation(tabId: string, plan: BrowserAppUrlOpenPlan): void {
     if (tabId.length === 0) {
       return;
     }

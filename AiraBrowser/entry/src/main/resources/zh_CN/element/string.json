@@ -1,6 +1,42 @@
 {
   "string": [
     {
+      "name": "settings_native_web_check",
+      "value": "微博原生测试"
+    },
+    {
+      "name": "settings_native_web_help",
+      "value": "此页与普通标签页共用 Cookie，跳过 Aira 网页增强和广告过滤。可直接打开微博，或粘贴公开微博正文链接，链接参数会被移除。"
+    },
+    {
+      "name": "settings_native_web_blocked",
+      "value": "仅支持微博和新浪的 HTTPS 页面，请检查站点权限。"
+    },
+    {
+      "name": "settings_native_web_post",
+      "value": "公开微博正文链接（可选）"
+    },
+    {
+      "name": "settings_native_web_open_post",
+      "value": "打开这条微博"
+    },
+    {
+      "name": "settings_http_trace_export",
+      "value": "导出网络诊断日志"
+    },
+    {
+      "name": "settings_http_trace_empty",
+      "value": "暂无可导出的网络诊断记录"
+    },
+    {
+      "name": "settings_http_trace_saved",
+      "value": "网络诊断日志已保存"
+    },
+    {
+      "name": "settings_http_trace_failed",
+      "value": "网络诊断日志保存失败"
+    },
+    {
       "name": "settings_privacy_web_audio",
       "value": "网页声音"
     },
@@ -174,11 +210,35 @@
     },
     {
       "name": "settings_web_apps_limit_note",
-      "value": "受鸿蒙系统桌面入口能力限制，网页应用最多只能添加 2 个；这是系统限制，不是 Aira 的限制。"
+      "value": "可添加到桌面的网页快捷方式数量因设备和系统版本而异。"
     },
     {
-      "name": "settings_web_apps_display",
-      "value": "显示"
+      "name": "settings_web_apps_startup",
+      "value": "启动设置"
+    },
+    {
+      "name": "settings_web_app_launch_url",
+      "value": "启动网址"
+    },
+    {
+      "name": "settings_web_app_url_edit",
+      "value": "编辑启动网址"
+    },
+    {
+      "name": "settings_web_app_url_restore",
+      "value": "还原网址"
+    },
+    {
+      "name": "settings_web_app_url_hint",
+      "value": "下次从桌面打开时生效。"
+    },
+    {
+      "name": "settings_web_app_url_site",
+      "value": "将使用 %1$s 的网站权限设置。"
+    },
+    {
+      "name": "settings_web_app_url_invalid",
+      "value": "请输入有效的 HTTP 或 HTTPS 网址。"
     },
     {
       "name": "settings_web_apps_fullscreen",
@@ -1742,7 +1802,7 @@
     },
     {
       "name": "settings_pro_donate_title",
-      "value": "捐赠Pro"
+      "value": "Kitapp One"
     },
     {
       "name": "settings_pro_donate_intro_title",
@@ -2558,11 +2618,11 @@
     },
     {
       "name": "settings_sync_change_to_huawei_cross_device",
-      "value": "将改为“华为云空间”。切换后，与电脑互联中的书签和历史记录同步会关闭，无法继续在电脑端同步；现有数据不会删除。确定要切换吗？"
+      "value": "切换到华为云空间后，已开启的书签和历史记录会继续在同一华为账号的设备间同步，电脑端将停止同步。确定要切换吗？"
     },
     {
       "name": "settings_sync_change_to_webdav_cross_device",
-      "value": "将改为“WebDAV 同步”。切换后，与电脑互联中的书签和历史记录同步会关闭，无法继续在电脑端同步；现有数据不会删除。确定要切换吗？"
+      "value": "切换到 WebDAV 后，已开启的书签会继续同步。历史记录同步和电脑端同步将关闭，现有数据会保留。确定要切换吗？"
     },
     {
       "name": "settings_sync_change_to_self_host",
@@ -2990,11 +3050,7 @@
     },
     {
       "name": "settings_sync_bookmark_fail_huawei_remote_commit",
-      "value": "书签同步未完成（同步源：华为云空间；阶段：提交云端快照；错误码：%1$s）。书签提交到同步源时未完成，本机内容和待同步状态已保留。"
-    },
-    {
-      "name": "settings_sync_bookmark_fail_huawei_remote_commit_raw",
-      "value": "书签同步未完成（同步源：华为云空间；阶段：提交云端快照；错误码：%1$s）。%2$s"
+      "value": "暂时无法确认书签是否已保存到华为云空间。请稍后重试，若仍失败，请复制错误详情反馈。"
     },
     {
       "name": "settings_sync_bookmark_fail_huawei_remote_confirm",
@@ -3317,6 +3373,22 @@
       "value": "请先完成同步方式配置。"
     },
     {
+      "name": "settings_sync_self_host_cleanup_pending",
+      "value": "已断开连接。历史记录的同步状态尚未更新，请重新打开同步页面确认。"
+    },
+    {
+      "name": "settings_sync_self_host_switch_instance",
+      "value": "当前正在使用另一台自建服务器。请先断开原服务器，再与新服务器配对。"
+    },
+    {
+      "name": "settings_sync_switch_stale",
+      "value": "同步方式已经变化，请重新确认。"
+    },
+    {
+      "name": "settings_sync_switch_status_pending",
+      "value": "同步方式已更改，请重新打开同步页面确认状态。"
+    },
+    {
       "name": "settings_sync_provider_already_using",
       "value": "当前设备已使用此同步方式。"
     },
@@ -3363,6 +3435,22 @@
     {
       "name": "settings_sync_history_huawei_incremental",
       "value": "历史记录已完成华为云空间增量同步。"
+    },
+    {
+      "name": "settings_sync_history_huawei_deferred",
+      "value": "可用的历史记录已同步。旧快照缺少部分数据，稍后会自动复查。"
+    },
+    {
+      "name": "settings_sync_history_huawei_missing",
+      "value": "华为云空间历史记录快照缺少数据，已保留同步进度，稍后将自动重试。"
+    },
+    {
+      "name": "settings_sync_history_huawei_waiting",
+      "value": "华为云空间历史记录快照仍缺少数据，已暂停重复下载，稍后将自动重试。"
+    },
+    {
+      "name": "settings_sync_history_huawei_unconfirmed",
+      "value": "华为云空间旧快照尚未恢复，已暂停导入无法确认删除状态的历史记录。"
     },
     {
       "name": "settings_sync_history_webdav_unsupported",
@@ -4790,7 +4878,139 @@
     },
     {
       "name": "settings_sync_fail_huawei_denied",
-      "value": "华为云空间结构化同步拒绝了这次请求。请确认已登录华为账号、系统云空间同步已开启、云侧容器和记录类型已部署，并且云空间容量可用。"
+      "value": "华为云空间拒绝了本次同步请求。请检查华为账号和 Aira 的云空间访问权限。"
+    },
+    {
+      "name": "settings_sync_fail_huawei_unavailable",
+      "value": "华为云空间暂不可用（进度码 3）。请稍后重试。若仍失败，请检查华为账号和云空间中 Aira 的同步设置。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_pending",
+      "value": "暂时无法确认华为云空间里的书签是否完整，请稍后重试。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_changed",
+      "value": "云端书签已更新。请重新同步，获取最新版本。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_progress_network",
+      "value": "网络连接异常，书签同步未完成。请检查网络后重试。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_busy",
+      "value": "另一台设备正在同步到华为云空间。请等它完成后再试。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_limit",
+      "value": "书签数量或数据大小超出华为云空间的限制。请复制错误详情反馈。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_quota",
+      "value": "华为云空间剩余空间不足，书签未能同步。请腾出空间后重试。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_policy",
+      "value": "当前网络设置限制了华为云空间同步。请切换网络或调整网络设置后重试。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_timeout",
+      "value": "等待华为云空间确认书签同步的时间过长。请保持网络连接，稍后重试。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_unsupported",
+      "value": "当前系统或应用配置不支持华为云空间书签同步。请检查系统和 Aira 是否有可用更新。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_native",
+      "value": "华为云空间未能完成书签同步。请稍后重试，若仍失败，请复制错误详情反馈。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_prepare",
+      "value": "本机无法准备要上传的书签。请重试，若仍失败，请复制错误详情反馈。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_denied",
+      "value": "华为云空间拒绝了书签同步请求。请检查华为账号和 Aira 的云空间访问权限。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_waiting",
+      "value": "还没读到华为云空间的书签。为避免覆盖云端内容，这次没有上传。请稍后重试。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_check_blocks",
+      "value": "上传后未能确认书签数据是否完整，云端版本暂未更新。请稍后重试。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_check_head",
+      "value": "暂时无法确认华为云空间是否已更新到最新书签版本。请稍后重试。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_title",
+      "value": "书签同步未完成"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_retained",
+      "value": "本机书签和待同步的更改已保留。"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_details",
+      "value": "错误详情"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_hide",
+      "value": "收起详情"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_diagnostic",
+      "value": "华为云空间 · %1$s\n错误码 %2$s"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_progress",
+      "value": "进度码 %1$s"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_read",
+      "value": "读取云端书签"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_prepare",
+      "value": "准备本机书签"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_blocks",
+      "value": "上传书签数据"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_verify",
+      "value": "校验上传数据"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_save",
+      "value": "保存书签版本"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_head",
+      "value": "更新书签版本"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_version",
+      "value": "确认书签版本"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_complete",
+      "value": "校验书签完整性"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_write",
+      "value": "提交书签"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_step_sync",
+      "value": "同步书签"
+    },
+    {
+      "name": "settings_sync_bookmark_fail_huawei_unavailable",
+      "value": "华为云空间暂时不可用，请稍后重试。若仍失败，请检查华为账号和云空间中 Aira 的同步设置。"
     },
     {
       "name": "settings_sync_fail_cloud_denied",
@@ -4854,7 +5074,7 @@
     },
     {
       "name": "settings_web_app_install_title",
-      "value": "安装网页"
+      "value": "安装网页应用"
     },
     {
       "name": "settings_web_app_install_change_icon",
@@ -4882,7 +5102,7 @@
     },
     {
       "name": "settings_web_app_install_confirm",
-      "value": "安装"
+      "value": "添加到桌面"
     },
     {
       "name": "settings_web_app_install_cancel",
@@ -4934,7 +5154,11 @@
     },
     {
       "name": "settings_desktop_shortcut_limit",
-      "value": "受鸿蒙系统限制，网页应用最多只能添加 2 个。"
+      "value": "Aira 的桌面快捷方式已达系统上限，请先移除一个再试。"
+    },
+    {
+      "name": "settings_desktop_shortcut_limit_count",
+      "value": "这台设备最多允许 Aira 添加 %1$d 个桌面快捷方式。请先移除一个再试。"
     },
     {
       "name": "settings_desktop_shortcut_cancelled",
@@ -6885,16 +7109,28 @@
       "value": "关闭资源嗅探"
     },
     {
+      "name": "media_resource_deep_scan",
+      "value": "深度嗅探"
+    },
+    {
+      "name": "media_deep_scan_unavailable",
+      "value": "当前页面暂不支持深度嗅探"
+    },
+    {
+      "name": "media_resource_scanning",
+      "value": "扫描中"
+    },
+    {
       "name": "media_resource_scanning_title",
       "value": "正在扫描页面资源"
     },
     {
       "name": "media_resource_scanning_message",
-      "value": "先展示已捕获的网络资源，页面隐藏链接会在扫描完成后补充。"
+      "value": "找到的视频和其他资源会分开显示。"
     },
     {
       "name": "media_resource_empty_message",
-      "value": "部分网站会加密、延迟加载或隐藏真实资源地址。"
+      "value": "可以先播放视频或加载更多内容，再点击“深度嗅探”。"
     },
     {
       "name": "media_resource_empty_video",
@@ -7737,6 +7973,10 @@
       "value": "missing_controller · Web 控制器不可用"
     },
     {
+      "name": "user_script_reason_execution_cooldown",
+      "value": "连续未收到执行结果，稍后打开新页面时会自动重试"
+    },
+    {
       "name": "user_script_reason_grant_denied",
       "value": "grant-denied · 脚本未获得该 GM 能力授权"
     },
@@ -8141,6 +8381,106 @@
       "value": "从文件导入"
     },
     {
+      "name": "user_script_edit_code",
+      "value": "编辑代码"
+    },
+    {
+      "name": "user_script_edit_review",
+      "value": "查看修改"
+    },
+    {
+      "name": "user_script_edit_preview",
+      "value": "确认修改"
+    },
+    {
+      "name": "user_script_edit_update_note",
+      "value": "保存后将保留脚本数据和启用状态。以后安装脚本更新会覆盖本地修改。"
+    },
+    {
+      "name": "user_script_edit_saving",
+      "value": "正在保存…"
+    },
+    {
+      "name": "user_script_edit_saved",
+      "value": "代码已保存，刷新网页后生效。"
+    },
+    {
+      "name": "user_script_edit_identity_conflict",
+      "value": "修改后的脚本与另一个已安装的脚本冲突。请检查脚本名称和命名空间。"
+    },
+    {
+      "name": "user_script_edit_stale",
+      "value": "脚本已被修改或删除，请重新打开编辑器。"
+    },
+    {
+      "name": "user_script_edit_discard_title",
+      "value": "放弃修改？"
+    },
+    {
+      "name": "user_script_edit_discard_message",
+      "value": "退出后，未保存的代码将丢失。"
+    },
+    {
+      "name": "user_script_edit_continue",
+      "value": "继续编辑"
+    },
+    {
+      "name": "user_script_edit_discard",
+      "value": "放弃修改"
+    },
+    {
+      "name": "user_script_code_search",
+      "value": "查找代码"
+    },
+    {
+      "name": "user_script_code_not_found",
+      "value": "未找到匹配内容"
+    },
+    {
+      "name": "user_script_code_previous",
+      "value": "上一段"
+    },
+    {
+      "name": "user_script_code_next",
+      "value": "下一段"
+    },
+    {
+      "name": "user_script_code_previous_match",
+      "value": "上一个匹配项"
+    },
+    {
+      "name": "user_script_code_goto",
+      "value": "跳转行"
+    },
+    {
+      "name": "user_script_code_line_range",
+      "value": "输入行号 (1–%1$d)"
+    },
+    {
+      "name": "user_script_code_position",
+      "value": "第 %1$d 行，列 %2$d"
+    },
+    {
+      "name": "user_script_code_total_lines",
+      "value": "共 %1$d 行"
+    },
+    {
+      "name": "user_script_code_wrap",
+      "value": "换行"
+    },
+    {
+      "name": "user_script_code_highlight",
+      "value": "高亮"
+    },
+    {
+      "name": "user_script_code_unsaved",
+      "value": "未保存"
+    },
+    {
+      "name": "user_script_code_next_match",
+      "value": "下一个匹配项"
+    },
+    {
       "name": "user_script_edit_source",
       "value": "编辑或粘贴源码"
     },
@@ -8499,6 +8839,34 @@
     {
       "name": "settings_site_capability_clipboard",
       "value": "剪贴板"
+    },
+    {
+      "name": "settings_site_capability_popup",
+      "value": "弹出窗口和重定向"
+    },
+    {
+      "name": "settings_site_popup_rule_ask",
+      "value": "拦截并提示"
+    },
+    {
+      "name": "settings_site_popup_rule_allow",
+      "value": "始终允许"
+    },
+    {
+      "name": "settings_site_popup_rule_block",
+      "value": "始终拦截"
+    },
+    {
+      "name": "settings_site_popup_desc_ask",
+      "value": "默认拦截此网站的自动弹窗，并提示你选择是否打开。"
+    },
+    {
+      "name": "settings_site_popup_desc_allow",
+      "value": "允许此网站自动打开新窗口。"
+    },
+    {
+      "name": "settings_site_popup_desc_block",
+      "value": "静默拦截此网站的自动弹窗。你点击的链接仍可打开。"
     },
     {
       "name": "settings_site_capability_sensor",
@@ -8877,6 +9245,14 @@
       "value": "关闭此站点后会清除站点存储、Cookie、缓存、历史和最近关闭记录。"
     },
     {
+      "name": "settings_site_customization_disable_force_dark",
+      "value": "对此网站停用强制深色模式"
+    },
+    {
+      "name": "settings_site_customization_save_failed",
+      "value": "未能保存网站设置，请重试。"
+    },
+    {
       "name": "settings_site_customization_display_compat",
       "value": "显示与兼容"
     },
@@ -8979,6 +9355,10 @@
     {
       "name": "web_page_share_qr_unavailable",
       "value": "无法生成二维码。你仍可以复制链接或使用系统分享。"
+    },
+    {
+      "name": "web_page_share_auto_copied",
+      "value": "已自动复制网址"
     },
     {
       "name": "web_page_share_no_url",
@@ -9191,6 +9571,14 @@
     {
       "name": "bottom_panel_action_settings_subtitle",
       "value": "偏好"
+    },
+    {
+      "name": "bottom_panel_action_exit_browser",
+      "value": "退出浏览器"
+    },
+    {
+      "name": "bottom_panel_exit_browser_failed",
+      "value": "无法关闭浏览器，请重试。"
     },
     {
       "name": "bottom_panel_action_app_proxy_settings",
@@ -9451,6 +9839,10 @@
     {
       "name": "bottom_panel_release_settings",
       "value": "松手打开设置"
+    },
+    {
+      "name": "bottom_panel_release_exit_browser",
+      "value": "松手退出浏览器"
     },
     {
       "name": "bottom_panel_release_app_proxy_settings",
@@ -11957,6 +12349,26 @@
       "value": "连接并配对"
     },
     {
+      "name": "settings_sync_self_host_instance_changed",
+      "value": "此地址的服务器实例已更换"
+    },
+    {
+      "name": "settings_sync_self_host_replace_confirm",
+      "value": "原实例：%1$s\n新实例：%2$s\n\n请确认是你重建的服务器。配对成功后将停止与原实例同步，保留本机数据。请在同步设置中手动启用新实例。"
+    },
+    {
+      "name": "settings_sync_self_host_pairing_changed",
+      "value": "配对信息已变化，请核对服务器地址后重新配对。"
+    },
+    {
+      "name": "settings_sync_self_host_replaced",
+      "value": "已与新实例配对。要开始同步，请返回同步设置，选择「私有化部署」。"
+    },
+    {
+      "name": "settings_sync_self_host_replaced_cleanup_pending",
+      "value": "已与新实例配对。历史记录同步状态尚未更新，请重新打开同步设置，确认后再开启同步。"
+    },
+    {
       "name": "settings_sync_self_host_pair_again",
       "value": "重新配对"
     },
@@ -12011,6 +12423,78 @@
     {
       "name": "settings_sync_self_host_done",
       "value": "完成"
+    },
+    {
+      "name": "settings_sync_self_host_error_credential_missing",
+      "value": "私有化部署设备凭据为空，请重新配对。"
+    },
+    {
+      "name": "settings_sync_self_host_error_url_invalid",
+      "value": "请输入完整的 HTTP 或 HTTPS 私有化部署地址。"
+    },
+    {
+      "name": "settings_sync_self_host_error_url_credentials",
+      "value": "私有化部署地址不能包含用户名或密码。"
+    },
+    {
+      "name": "settings_sync_self_host_error_incompatible",
+      "value": "该地址不是兼容的 Aira 私有化部署，或协议版本暂不受支持。"
+    },
+    {
+      "name": "settings_sync_self_host_error_pairing_input",
+      "value": "请输入配对码，并确认当前设备标识可用。"
+    },
+    {
+      "name": "settings_sync_self_host_error_pairing_incomplete",
+      "value": "私有化部署没有返回完整的设备凭据。"
+    },
+    {
+      "name": "settings_sync_self_host_error_not_connected",
+      "value": "请先连接私有化部署。"
+    },
+    {
+      "name": "settings_sync_self_host_error_not_paired",
+      "value": "请先完成私有化部署发现与设备配对。"
+    },
+    {
+      "name": "settings_sync_self_host_error_response_unreadable",
+      "value": "私有化部署返回了无法解析的响应（HTTP %1$d）。"
+    },
+    {
+      "name": "settings_sync_self_host_error_http_not_found",
+      "value": "找不到请求路径 %1$s（HTTP 404）。请检查服务器地址，并确认反向代理转发了这个路径。"
+    },
+    {
+      "name": "settings_sync_self_host_error_http_detail",
+      "value": "HTTP %1$d（%2$s）：%3$s"
+    },
+    {
+      "name": "settings_sync_self_host_error_redirect_response",
+      "value": "跳转后的页面未返回可读取的同步数据（最终 HTTP %1$d）。请检查代理是否跳到了登录页，或填写同步服务的最终地址。"
+    },
+    {
+      "name": "settings_sync_self_host_error_redirect_limit",
+      "value": "服务器跳转次数过多。请检查反向代理的跳转规则，或填写同步服务的最终地址。"
+    },
+    {
+      "name": "settings_sync_self_host_error_http_forbidden",
+      "value": "访问被拒绝（HTTP 403）。请检查反向代理、CDN 或防火墙的访问控制。"
+    },
+    {
+      "name": "settings_sync_self_host_error_http_too_large",
+      "value": "请求体积超过上限（HTTP 413）。请把反向代理或 CDN 的请求体上限调到 12 MiB 或更高。"
+    },
+    {
+      "name": "settings_sync_self_host_error_http_redirect",
+      "value": "这个地址发生了跳转（HTTP %1$d）。请直接填写最终的 https:// 地址。"
+    },
+    {
+      "name": "settings_sync_self_host_error_http_server",
+      "value": "服务器暂时无法完成请求（HTTP %1$d）。请确认同步服务已启动、反向代理配置正确。"
+    },
+    {
+      "name": "settings_sync_self_host_error_http_failed",
+      "value": "私有化部署请求失败（HTTP %1$d）。"
     },
     {
       "name": "novel_content_comic",
@@ -12855,6 +13339,14 @@
     {
       "name": "toolbar_settings_behavior_footer_dock",
       "value": "向下滚动网页时，可以选择保持搜索导航，或同时收起搜索框和底部导航。"
+    },
+    {
+      "name": "toolbar_settings_page_color",
+      "value": "工具栏跟随网页颜色"
+    },
+    {
+      "name": "toolbar_settings_page_color_footer",
+      "value": "浅色模式下，工具栏跟随网页顶部的颜色，文字和图标会自动调整明暗。"
     },
     {
       "name": "toolbar_settings_top_immersion_section",
@@ -13882,7 +14374,7 @@
     },
     {
       "name": "user_script_dep_require_unsupported",
-      "value": "忽略不支持的 @require：%1$s"
+      "value": "不支持此 @require 地址：%1$s"
     },
     {
       "name": "user_script_dep_require_failed",
@@ -13890,7 +14382,7 @@
     },
     {
       "name": "user_script_dep_require_limit",
-      "value": "@require 超过 %1$s 个，已忽略后续依赖。"
+      "value": "脚本最多可声明 %1$s 个 @require 依赖。"
     },
     {
       "name": "user_script_dep_resource_unsupported",
@@ -14241,6 +14733,138 @@
       "value": "切换到 %1$s"
     },
     {
+      "name": "settings_cache_cleanup_title",
+      "value": "清理缓存"
+    },
+    {
+      "name": "settings_cache_cleanup_composition",
+      "value": "缓存构成"
+    },
+    {
+      "name": "settings_cache_cleanup_measured",
+      "value": "已统计缓存"
+    },
+    {
+      "name": "settings_cache_cleanup_reader",
+      "value": "阅读配图"
+    },
+    {
+      "name": "settings_cache_cleanup_actions",
+      "value": "图片临时文件"
+    },
+    {
+      "name": "settings_cache_cleanup_system",
+      "value": "系统统计"
+    },
+    {
+      "name": "settings_cache_cleanup_engine",
+      "value": "网页"
+    },
+    {
+      "name": "settings_cache_cleanup_app",
+      "value": "Aira"
+    },
+    {
+      "name": "settings_cache_cleanup_other",
+      "value": "其他"
+    },
+    {
+      "name": "settings_cache_cleanup_included",
+      "value": "其中网页资源占 %1$s"
+    },
+    {
+      "name": "settings_cache_cleanup_previews",
+      "value": "标签页预览"
+    },
+    {
+      "name": "settings_cache_cleanup_snapshots",
+      "value": "标签页恢复文件"
+    },
+    {
+      "name": "settings_cache_cleanup_icons",
+      "value": "网站图标"
+    },
+    {
+      "name": "settings_cache_cleanup_platform_images",
+      "value": "系统图片组件缓存"
+    },
+    {
+      "name": "settings_cache_cleanup_unclassified",
+      "value": "未分类缓存"
+    },
+    {
+      "name": "settings_cache_cleanup_scope",
+      "value": "总量按系统统计。各项大小为估算值，部分缓存由系统管理。清理时会保留正在使用的文件和标签页恢复所需的内容。"
+    },
+    {
+      "name": "settings_cache_cleanup_complete",
+      "value": "已清理可释放的缓存，系统统计可能稍后更新。"
+    },
+    {
+      "name": "settings_cache_cleanup_comparison",
+      "value": "清理前 %1$s，当前 %2$s"
+    },
+    {
+      "name": "settings_cache_cleanup_web_unavailable",
+      "value": "为保护登录状态，已跳过网页缓存。请先在普通标签页打开网页再重试。"
+    },
+    {
+      "name": "settings_cache_cleanup_details",
+      "value": "缓存明细"
+    },
+    {
+      "name": "settings_cache_cleanup_web",
+      "value": "网页内核缓存"
+    },
+    {
+      "name": "settings_cache_cleanup_web_unknown",
+      "value": "大小未知 · 可清理"
+    },
+    {
+      "name": "settings_cache_cleanup_protected",
+      "value": "清理会保留书签、历史记录、登录状态、下载和离线网页。"
+    },
+    {
+      "name": "settings_cache_cleanup_in_use",
+      "value": "其中 %1$s 正在使用，使用结束后会自动回收。"
+    },
+    {
+      "name": "settings_cache_cleanup_loading",
+      "value": "正在统计…"
+    },
+    {
+      "name": "settings_cache_cleanup_measure_error",
+      "value": "无法读取缓存大小"
+    },
+    {
+      "name": "settings_cache_cleanup_cleaning",
+      "value": "正在清理…"
+    },
+    {
+      "name": "settings_cache_cleanup_done",
+      "value": "已清理"
+    },
+    {
+      "name": "settings_cache_cleanup_released",
+      "value": "已清理网页缓存，另释放图片缓存 %1$s。"
+    },
+    {
+      "name": "settings_cache_cleanup_web_done",
+      "value": "已清理网页缓存。"
+    },
+    {
+      "name": "settings_cache_cleanup_failed",
+      "value": "部分缓存未能清理，请重试。"
+    },
+    {
+      "name": "settings_cache_cleanup_private",
+      "value": "请在常规浏览中管理应用缓存。"
+    },
+    {
+      "name": "settings_cache_cleanup_refresh",
+      "value": "重新统计"
+    },
+    {
       "name": "settings_privacy_protection_title",
       "value": "隐私防护"
     },
@@ -14426,7 +15050,7 @@
     },
     {
       "name": "settings_privacy_protection_clear_dialog_message",
-      "value": "时间范围适用于历史记录和最近关闭；Cookie、缓存、站点存储按系统 Web 能力清除全部。"
+      "value": "时间范围适用于历史记录和最近关闭。Cookie、缓存和站点存储会按所选类别全部清除。"
     },
     {
       "name": "settings_privacy_protection_time_range",
@@ -14502,7 +15126,7 @@
     },
     {
       "name": "settings_privacy_protection_item_cache_summary",
-      "value": "网页资源缓存"
+      "value": "网页资源、阅读配图和图片分享临时文件"
     },
     {
       "name": "settings_privacy_protection_item_site_storage",
@@ -14766,11 +15390,11 @@
     },
     {
       "name": "settings_privacy_protection_https_first",
-      "value": "始终优先使用 HTTPS"
+      "value": "严格 HTTPS 模式"
     },
     {
       "name": "settings_privacy_protection_https_first_footer",
-      "value": "优先使用安全连接；网站不支持时再使用 HTTP。"
+      "value": "关闭时，HTTP 链接按原协议打开。开启后，公网网站优先使用 HTTPS，首次回退到 HTTP 前会询问。局域网地址始终按原协议打开。"
     },
     {
       "name": "settings_privacy_protection_safe_browsing",
@@ -15361,6 +15985,26 @@
       "value": "下拉刷新会在普通网页顶部下拉时刷新当前页；强制网页缩放会在系统支持时忽略页面 viewport 里的缩放限制；智感握姿会在系统支持时识别握持手，用于优化单手操作布局。"
     },
     {
+      "name": "settings_experiments_immersive_lighting",
+      "value": "沉浸光感"
+    },
+    {
+      "name": "settings_experiments_exquisite",
+      "value": "最高档沉浸光感"
+    },
+    {
+      "name": "settings_experiments_exquisite_footer",
+      "value": "为支持的界面请求精美档沉浸光感，可能增加耗电和发热。关闭后跟随系统。"
+    },
+    {
+      "name": "settings_experiments_toast_exquisite_on",
+      "value": "已请求最高档沉浸光感"
+    },
+    {
+      "name": "settings_experiments_toast_exquisite_off",
+      "value": "沉浸光感已跟随系统"
+    },
+    {
       "name": "settings_experiments_video_section",
       "value": "视频接管"
     },
@@ -15573,6 +16217,10 @@
       "value": "请填写服务器地址。"
     },
     {
+      "name": "settings_app_proxy_validation_socks_credentials",
+      "value": "SOCKS5 认证需要同时填写用户名和密码，每项最多 255 个 UTF-8 字节。免认证时请将两项留空。"
+    },
+    {
       "name": "settings_app_proxy_validation_port",
       "value": "端口需要在 1-65535 之间。"
     },
@@ -15754,7 +16402,7 @@
     },
     {
       "name": "settings_catalog_aira_pro",
-      "value": "捐赠Pro"
+      "value": "Kitapp One"
     },
     {
       "name": "settings_catalog_baidu",
@@ -18281,10 +18929,6 @@
       "value": "新用户礼包"
     },
     {
-      "name": "browser_ui_private_home_watermark_001",
-      "value": "当前处于隐私模式"
-    },
-    {
       "name": "browser_element_inspection_session_coordinator_001",
       "value": "HTML 不能为空。"
     },
@@ -20217,6 +20861,30 @@
       "value": "完成时间未知"
     },
     {
+      "name": "download_action_share_file",
+      "value": "分享文件"
+    },
+    {
+      "name": "download_share_limit",
+      "value": "一次最多可分享 %1$d 个文件。"
+    },
+    {
+      "name": "download_share_unreadable",
+      "value": "无法读取“%1$s”，请取消勾选后重试。"
+    },
+    {
+      "name": "download_share_batch_failed",
+      "value": "暂时无法分享所选文件，请尝试分批分享。"
+    },
+    {
+      "name": "download_share_unavailable",
+      "value": "所选下载中有项目尚未完成或已移除，请重新选择。"
+    },
+    {
+      "name": "download_share_failed",
+      "value": "暂时无法分享此文件。"
+    },
+    {
       "name": "download_action_save_system",
       "value": "保存到系统下载"
     },
@@ -20257,6 +20925,18 @@
       "value": "下载任务会从 Aira 中删除，对应文件将移入系统回收站。\n\n%1$s"
     },
     {
+      "name": "download_delete_local_file_message",
+      "value": "将删除下载任务和本地临时文件。临时文件会被永久删除，无法从回收站恢复。\n\n%1$s"
+    },
+    {
+      "name": "download_delete_local_task_message",
+      "value": "删除任务后，将无法再通过此记录打开文件或重试保存。\n\n%1$s"
+    },
+    {
+      "name": "download_deleted_local_file",
+      "value": "已删除下载任务和本地临时文件。"
+    },
+    {
       "name": "download_delete_task_message",
       "value": "只删除 Aira 中的下载任务，对应文件会保留。\n\n%1$s"
     },
@@ -20266,7 +20946,7 @@
     },
     {
       "name": "download_delete_selected_message",
-      "value": "确定删除选中的 %1$d 项下载吗？\n\n“仅删除任务”会让文件保留在设备上；“删除任务和文件”会把文件移入系统回收站。"
+      "value": "确定删除选中的 %1$d 项下载吗？\n\n“仅删除任务”会保留文件。选择“删除任务和文件”时，已保存到系统的文件将移入回收站，临时文件将永久删除。"
     },
     {
       "name": "download_deleted_records",
@@ -20337,6 +21017,26 @@
       "value": "下载完成：%1$s。"
     },
     {
+      "name": "download_export_saving",
+      "value": "正在保存到系统目录"
+    },
+    {
+      "name": "download_export_failed_short",
+      "value": "保存失败"
+    },
+    {
+      "name": "download_export_retry",
+      "value": "重试保存"
+    },
+    {
+      "name": "download_export_local_only",
+      "value": "仅保存在应用内"
+    },
+    {
+      "name": "download_export_retry_message",
+      "value": "保存失败，请重试保存 %1$s。"
+    },
+    {
       "name": "download_export_failed",
       "value": "下载完成，但自动导出到系统下载目录失败。文件仍保存在 Aira 临时下载目录：%1$s。"
     },
@@ -20358,7 +21058,7 @@
     },
     {
       "name": "download_response_size_mismatch",
-      "value": "下载响应与原文件大小不一致，请从原页面重新下载。"
+      "value": "文件大小异常，下载可能不完整，请重新下载。"
     },
     {
       "name": "download_connection_lost",
@@ -21825,6 +22525,10 @@
       "value": "保存至图库"
     },
     {
+      "name": "context_menu_save_image_as",
+      "value": "另存为…"
+    },
+    {
       "name": "context_menu_copy_image",
       "value": "复制图片"
     },
@@ -21871,6 +22575,10 @@
     {
       "name": "context_menu_image_saved",
       "value": "已保存至图库。"
+    },
+    {
+      "name": "context_menu_image_saved_to_file",
+      "value": "图片已保存。"
     },
     {
       "name": "context_menu_image_save_failed",
@@ -22158,7 +22866,7 @@
     },
     {
       "name": "site_data_failure_cache",
-      "value": "网页缓存：%1$s"
+      "value": "缓存：%1$s"
     },
     {
       "name": "site_data_failure_permissions",
@@ -22481,6 +23189,14 @@
       "value": "请求打开%1$s。"
     },
     {
+      "name": "external_nav_prompt_title",
+      "value": "此网站请求打开 App"
+    },
+    {
+      "name": "external_nav_appgallery",
+      "value": "应用市场"
+    },
+    {
       "name": "external_nav_open_title",
       "value": "打开其他应用"
     },
@@ -22655,6 +23371,38 @@
     {
       "name": "web_runtime_external_resource",
       "value": "尝试处理外部资源：%1$s"
+    },
+    {
+      "name": "popup_prompt_title",
+      "value": "已拦截弹窗，允许后请在网页上重试"
+    },
+    {
+      "name": "popup_prompt_dismiss",
+      "value": "继续拦截"
+    },
+    {
+      "name": "popup_prompt_once",
+      "value": "允许一次"
+    },
+    {
+      "name": "popup_prompt_always",
+      "value": "始终允许"
+    },
+    {
+      "name": "popup_prompt_session",
+      "value": "本次会话允许"
+    },
+    {
+      "name": "popup_retry_once",
+      "value": "已允许一次，请在原网页上重试"
+    },
+    {
+      "name": "popup_retry_site",
+      "value": "已允许本站弹窗，请在原网页上重试"
+    },
+    {
+      "name": "popup_blocked_notice",
+      "value": "已拦截弹窗"
     },
     {
       "name": "web_runtime_popup_opened",
@@ -24069,6 +24817,62 @@
       "value": "月付和年付都记在一起，月底看统计就知道钱花在哪。"
     },
     {
+      "name": "app_recommendation_weiguangmusic_name",
+      "value": "微光音乐"
+    },
+    {
+      "name": "app_recommendation_weiguangmusic_tagline",
+      "value": "把本地和 NAS 里的音乐整理成自己的曲库"
+    },
+    {
+      "name": "app_recommendation_weiguangmusic_library",
+      "value": "按专辑和艺术家浏览收藏"
+    },
+    {
+      "name": "app_recommendation_weiguangmusic_lyrics",
+      "value": "跟随歌词逐句听歌"
+    },
+    {
+      "name": "app_recommendation_weiguangmusic_playlists",
+      "value": "为喜欢的歌曲创建歌单"
+    },
+    {
+      "name": "app_recommendation_weiguangmusic_faq_title",
+      "value": "可以播放哪些音乐？"
+    },
+    {
+      "name": "app_recommendation_weiguangmusic_faq_text",
+      "value": "从设备导入音频文件，或连接自己的 NAS 和音乐服务器。"
+    },
+    {
+      "name": "app_recommendation_toki_name",
+      "value": "Toki身份验证器"
+    },
+    {
+      "name": "app_recommendation_toki_tagline",
+      "value": "在本机生成和管理两步验证码"
+    },
+    {
+      "name": "app_recommendation_toki_codes",
+      "value": "离线生成动态验证码"
+    },
+    {
+      "name": "app_recommendation_toki_groups",
+      "value": "按分组整理并搜索账号"
+    },
+    {
+      "name": "app_recommendation_toki_backup",
+      "value": "导出加密备份"
+    },
+    {
+      "name": "app_recommendation_toki_faq_title",
+      "value": "换手机时如何迁移？"
+    },
+    {
+      "name": "app_recommendation_toki_faq_text",
+      "value": "在旧手机导出加密备份，再在新手机导入文件并输入备份口令。"
+    },
+    {
       "name": "app_recommendation_aira_tagline",
       "value": "轻快干净的浏览器"
     },
@@ -24169,12 +24973,152 @@
       "value": "书签已保存，同步准备暂未完成。"
     },
     {
-      "name": "settings_pro_shared_lifetime_period",
-      "value": "一次购买 · 长期有效"
+      "name": "aira_kitapp_title",
+      "value": "会员"
     },
     {
-      "name": "settings_pro_shared_purchase_note",
-      "value": "一次购买，长期有效，不自动续费。当前购买 Aira 永久会员仍包含全家桶权益。已购买请使用原华为账号恢复购买。"
+      "name": "aira_kitapp_summary",
+      "value": "包含 %1$d 款应用"
+    },
+    {
+      "name": "aira_kitapp_individual",
+      "value": "单独买断价"
+    },
+    {
+      "name": "aira_kitapp_saved",
+      "value": "比单买省 %1$s"
+    },
+    {
+      "name": "aira_kitapp_limited_free",
+      "value": "限时免费"
+    },
+    {
+      "name": "aira_kitapp_about_aira",
+      "value": "跨设备浏览与书签同步"
+    },
+    {
+      "name": "aira_kitapp_about_pinecone",
+      "value": "待办清单与习惯打卡"
+    },
+    {
+      "name": "aira_kitapp_about_shengxi",
+      "value": "用环境音助眠、专注"
+    },
+    {
+      "name": "aira_kitapp_about_subdock",
+      "value": "订阅支出与续费提醒"
+    },
+    {
+      "name": "aira_kitapp_about_glimmerclock",
+      "value": "桌面时钟与番茄计时"
+    },
+    {
+      "name": "aira_kitapp_about_weiguangmusic",
+      "value": "播放本地和 NAS 音乐"
+    },
+    {
+      "name": "aira_kitapp_about_toki",
+      "value": "生成两步验证码"
+    },
+    {
+      "name": "aira_kitapp_app_details",
+      "value": "查看应用详情"
+    },
+    {
+      "name": "aira_kitapp_browser",
+      "value": "Aira Pro 权益"
+    },
+    {
+      "name": "aira_kitapp_bookmarks",
+      "value": "云书签同步"
+    },
+    {
+      "name": "aira_kitapp_handoff",
+      "value": "网页接力"
+    },
+    {
+      "name": "aira_kitapp_tabs",
+      "value": "跨设备标签页"
+    },
+    {
+      "name": "aira_kitapp_history",
+      "value": "历史记录同步"
+    },
+    {
+      "name": "aira_kitapp_once",
+      "value": "无需续费"
+    },
+    {
+      "name": "aira_kitapp_purchase",
+      "value": "%1$s  购买全家桶"
+    },
+    {
+      "name": "aira_kitapp_subscribe",
+      "value": "仅订阅 Aira Pro"
+    },
+    {
+      "name": "aira_kitapp_periods",
+      "value": "月付 / 年付"
+    },
+    {
+      "name": "aira_kitapp_subscription_only",
+      "value": "解锁 Aira 浏览器的云端权益，不含其他应用。"
+    },
+    {
+      "name": "aira_kitapp_renew",
+      "value": "订阅将按所选周期自动续费，可随时在华为账号中取消。"
+    },
+    {
+      "name": "aira_kitapp_choose",
+      "value": "请选择订阅周期"
+    },
+    {
+      "name": "aira_kitapp_unselected",
+      "value": "未选中"
+    },
+    {
+      "name": "aira_kitapp_selected",
+      "value": "已选中"
+    },
+    {
+      "name": "aira_kitapp_continue_month",
+      "value": "继续 · %1$s/月"
+    },
+    {
+      "name": "aira_kitapp_continue_year",
+      "value": "继续 · %1$s/年"
+    },
+    {
+      "name": "aira_kitapp_donation",
+      "value": "捐赠说明"
+    },
+    {
+      "name": "aira_kitapp_legal",
+      "value": "服务与隐私"
+    },
+    {
+      "name": "aira_kitapp_owned",
+      "value": "已解锁 Kitapp One 全家桶"
+    },
+    {
+      "name": "aira_kitapp_same_account",
+      "value": "在各应用中登录同一华为账号即可使用"
+    },
+    {
+      "name": "aira_kitapp_lifetime",
+      "value": "全家桶终身会员"
+    },
+    {
+      "name": "aira_kitapp_separate_total",
+      "value": "单独购买合计 %1$s"
+    },
+    {
+      "name": "aira_kitapp_terms",
+      "value": "Kitapp One 会员服务协议"
+    },
+    {
+      "name": "aira_kitapp_gate_agreement",
+      "value": "购买前请阅读《Kitapp One 会员服务协议》"
     },
     {
       "name": "settings_pro_review_title",

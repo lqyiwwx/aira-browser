@@ -1,3 +1,12 @@
+import { sharedBrowsingActivitySignal } from '../../common/activity/BrowsingActivitySignal';
+import { BROWSER_ICON_BUDGET_BYTES } from '../web/BrowserCacheBudget';
+import { AiraSystemHttpRequest } from '../network/AiraSystemHttpRequest';
+import {
+  AiraHttpRequestCancellation,
+  AiraHttpRequestCancelledError,
+  AiraHttpRequestPriority,
+  sharedAiraHttpRequestGate
+} from '../network/AiraHttpRequestGate';
 import http from '@ohos.net.http';
 import urlUtils from '@ohos.url';
 import { image } from '@kit.ImageKit';
@@ -30,7 +39,6 @@ const REQUEST_TIMEOUT_MS: number = 6000;
 const MAX_MEMORY_CACHE_ENTRIES: number = 256;
 const MAX_FAILED_DOMAIN_ENTRIES: number = 256;
 const SITE_ICON_CACHE_MAX_FILES: number = 1200;
-const SITE_ICON_CACHE_MAX_BYTES: number = 24 * 1024 * 1024;
 const SITE_ICON_CACHE_PRUNE_INTERVAL_MS: number = 30 * 60 * 1000;
 const TRANSIENT_FAILURE_TTL_MS: number = 5 * 60 * 1000;
 const INVALID_PAYLOAD_FAILURE_TTL_MS: number = 24 * 60 * 60 * 1000;
@@ -78,7 +86,7 @@ export class SiteIconService {
   private static sharedFailedDomains: SiteIconFailedDomainEntry[] = [];
   private static sharedInFlightEntries: SiteIconInFlightEntry[] = [];
   private static sharedCurrentPageCandidateInFlightEntries: SiteIconCurrentPageCandidateInFlightEntry[] = [];
-  private static sharedPruneInFlight: boolean = false;
+  private static sharedPruneInFlight?: Promise<SiteIconCachePruneResult>;
   private static sharedLastPruneStartedAt: number = 0;
   private discoveryService: SiteIconDiscoveryService = new SiteIconDiscoveryService();
   private resolutionPolicyService: SiteIconResolutionPolicyService = new SiteIconResolutionPolicyService();
@@ -118,7 +126,8 @@ export class SiteIconService {
       return inFlight.promise;
     }
 
-    const promise = this.resolveRemoteIcon(url, domain, options?.allowRemoteFallback === true);
+    const promise = this.runIconLookup(domain, 'background', (cancel: AiraHttpRequestCancellation) =>
+      this.resolveRemoteIcon(url, domain, options?.allowRemoteFallback === true, true, cancel));
     SiteIconService.sharedInFlightEntries = SiteIconService.sharedInFlightEntries.concat([{
       domain: domain,
       promise: promise
@@ -233,15 +242,16 @@ export class SiteIconService {
     if (domain.length === 0 || !this.shouldProbeRemoteFavicon(url, domain)) {
       return undefined;
     }
-    return await this.runSerializedCurrentPageCandidateWrite(domain, () => (
-      this.ingestPageCandidatesInternal(url, domain, candidates)
-    ));
+    return await this.runIconLookup(domain, 'background', (cancel: AiraHttpRequestCancellation) =>
+      this.runSerializedCurrentPageCandidateWrite(domain, () =>
+        this.ingestPageCandidatesInternal(url, domain, candidates, cancel)));
   }
 
   private async ingestPageCandidatesInternal(
     url: string,
     domain: string,
-    candidates: SiteIconCandidate[]
+    candidates: SiteIconCandidate[],
+    cancel: AiraHttpRequestCancellation
   ): Promise<SiteIconResult | undefined> {
     const sortedCandidates = this.resolutionPolicyService.rankCandidates(candidates);
     const current = this.peekResultByDomain(domain) ?? await this.resolveCachedIcon(domain);
@@ -257,6 +267,7 @@ export class SiteIconService {
         break;
       }
       fetchCount += 1;
+      cancel.throwIfCancelled();
       const data = await this.fetchIcon(candidate.url, true, url);
       if (data.byteLength === 0) {
         continue;
@@ -321,7 +332,8 @@ export class SiteIconService {
       return inFlight.promise;
     }
 
-    const promise = this.resolveRemoteIcon(url, domain, options?.allowRemoteFallback === true, false);
+    const promise = this.runIconLookup(domain, 'interactive', (cancel: AiraHttpRequestCancellation) =>
+      this.resolveRemoteIcon(url, domain, options?.allowRemoteFallback === true, false, cancel));
     SiteIconService.sharedInFlightEntries = SiteIconService.sharedInFlightEntries.concat([{
       domain: domain,
       promise: promise
@@ -336,11 +348,20 @@ export class SiteIconService {
   }
 
   async prune(): Promise<SiteIconCachePruneResult> {
+    if (SiteIconService.sharedPruneInFlight !== undefined) {
+      return SiteIconService.sharedPruneInFlight;
+    }
     const pruneOptions: SiteIconCachePruneOptions = {
       maxFiles: SITE_ICON_CACHE_MAX_FILES,
-      maxBytes: SITE_ICON_CACHE_MAX_BYTES
+      maxBytes: BROWSER_ICON_BUDGET_BYTES
     };
-    return await this.cacheStore.pruneCache(pruneOptions);
+    SiteIconService.sharedLastPruneStartedAt = Date.now();
+    SiteIconService.sharedPruneInFlight = this.cacheStore.pruneCache(pruneOptions);
+    try {
+      return await SiteIconService.sharedPruneInFlight;
+    } finally {
+      SiteIconService.sharedPruneInFlight = undefined;
+    }
   }
 
   peekUri(url: string): string {
@@ -444,13 +465,29 @@ export class SiteIconService {
     return undefined;
   }
 
+  private async runIconLookup(
+    domain: string,
+    priority: AiraHttpRequestPriority,
+    lookup: (cancel: AiraHttpRequestCancellation) => Promise<SiteIconResult | undefined>
+  ): Promise<SiteIconResult | undefined> {
+    try {
+      return await sharedAiraHttpRequestGate.run<SiteIconResult | undefined>('site_icon', priority, lookup);
+    } catch (error) {
+      if (error instanceof AiraHttpRequestCancelledError) {
+        return await this.readCachedResultByDomain(domain);
+      }
+      throw error as Error;
+    }
+  }
+
   private async resolveRemoteIcon(
     inputUrl: string,
     domain: string,
     allowRemoteFallback: boolean,
-    useHttpCache: boolean = true
+    useHttpCache: boolean,
+    cancel: AiraHttpRequestCancellation
   ): Promise<SiteIconResult | undefined> {
-    const candidates = await this.buildFaviconCandidates(inputUrl, domain, allowRemoteFallback, useHttpCache);
+    const candidates = await this.buildFaviconCandidates(inputUrl, domain, allowRemoteFallback, useHttpCache, cancel);
     for (let index = 0; index < candidates.length; index += 1) {
       const candidate = candidates[index];
       const qualityScore = this.resolutionPolicyService.scoreCandidate(candidate);
@@ -462,6 +499,7 @@ export class SiteIconService {
         return existingCached;
       }
 
+      cancel.throwIfCancelled();
       const data = await this.fetchIcon(candidate.url, useHttpCache);
       if (data.byteLength === 0) {
         continue;
@@ -507,6 +545,7 @@ export class SiteIconService {
       return retainedCached;
     }
 
+    cancel.throwIfCancelled();
     this.rememberFailedDomain(domain, 'transient');
     return undefined;
   }
@@ -515,18 +554,20 @@ export class SiteIconService {
     inputUrl: string,
     domain: string,
     allowRemoteFallback: boolean,
-    useHttpCache: boolean = true
+    useHttpCache: boolean,
+    cancel: AiraHttpRequestCancellation
   ): Promise<SiteIconCandidate[]> {
     const safeDomain = domain.trim().toLowerCase();
     const pageUrl = this.toNavigableUrl(inputUrl.trim().length > 0 ? inputUrl : `https://${safeDomain}`);
-    const documentCandidates = await this.discoverDocumentCandidates(pageUrl, useHttpCache);
+    const documentCandidates = await this.discoverDocumentCandidates(pageUrl, useHttpCache, cancel);
     const fallbackCandidates = this.discoveryService.buildFallbackCandidates(safeDomain, allowRemoteFallback);
     return this.resolutionPolicyService.rankCandidates(documentCandidates.concat(fallbackCandidates));
   }
 
   private async discoverDocumentCandidates(
     pageUrl: string,
-    useHttpCache: boolean
+    useHttpCache: boolean,
+    cancel: AiraHttpRequestCancellation
   ): Promise<SiteIconCandidate[]> {
     const html = await this.fetchText(pageUrl, MAX_DOCUMENT_BYTES, useHttpCache);
     if (html.length === 0) {
@@ -537,6 +578,7 @@ export class SiteIconService {
     let candidates = documentDiscovery.iconCandidates;
     for (let index = 0; index < documentDiscovery.manifestUrls.length; index += 1) {
       const manifestUrl = documentDiscovery.manifestUrls[index];
+      cancel.throwIfCancelled();
       const manifestPayload = await this.fetchText(manifestUrl, MAX_MANIFEST_BYTES, useHttpCache);
       if (manifestPayload.length === 0) {
         continue;
@@ -547,7 +589,7 @@ export class SiteIconService {
   }
 
   private async fetchText(url: string, maxBytes: number, useHttpCache: boolean = true): Promise<string> {
-    const request = http.createHttp();
+    const request = new AiraSystemHttpRequest('site_icon');
     try {
       const response = await request.request(url, {
         method: http.RequestMethod.GET,
@@ -555,6 +597,7 @@ export class SiteIconService {
         connectTimeout: REQUEST_TIMEOUT_MS,
         readTimeout: REQUEST_TIMEOUT_MS,
         usingCache: useHttpCache,
+        maxLimit: maxBytes,
         header: {
           'Accept': 'text/html,application/xhtml+xml,application/manifest+json,application/json,*/*;q=0.8',
           'User-Agent': 'AiraBrowser/1.0'
@@ -580,7 +623,7 @@ export class SiteIconService {
     useHttpCache: boolean = true,
     referer: string = ''
   ): Promise<ArrayBuffer> {
-    const request = http.createHttp();
+    const request = new AiraSystemHttpRequest('site_icon');
     try {
       const headers: Record<string, string> = {
         'Accept': 'image/png,image/webp,image/svg+xml,image/jpeg,image/x-icon,image/*;q=0.8,*/*;q=0.4',
@@ -595,6 +638,7 @@ export class SiteIconService {
         connectTimeout: REQUEST_TIMEOUT_MS,
         readTimeout: REQUEST_TIMEOUT_MS,
         usingCache: useHttpCache,
+        maxLimit: MAX_ICON_BYTES,
         header: headers
       });
 
@@ -913,14 +957,11 @@ export class SiteIconService {
 
   private pruneCacheSoon(): void {
     const now = Date.now();
-    if (SiteIconService.sharedPruneInFlight ||
-      now - SiteIconService.sharedLastPruneStartedAt < SITE_ICON_CACHE_PRUNE_INTERVAL_MS) {
+    if (SiteIconService.sharedPruneInFlight !== undefined ||
+      now - SiteIconService.sharedLastPruneStartedAt < SITE_ICON_CACHE_PRUNE_INTERVAL_MS ||
+      sharedBrowsingActivitySignal.isBrowsingRecently()) {
       return;
     }
-    SiteIconService.sharedPruneInFlight = true;
-    SiteIconService.sharedLastPruneStartedAt = now;
-    void this.prune().finally(() => {
-      SiteIconService.sharedPruneInFlight = false;
-    });
+    void this.prune().catch((_error: Error): void => {});
   }
 }

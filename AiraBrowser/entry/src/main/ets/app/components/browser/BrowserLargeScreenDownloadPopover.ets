@@ -105,6 +105,7 @@ struct BrowserLargeScreenDownloadPopupRow {
 
         Text(this.row.subtitle)
           .width('100%')
+          .bindTips(this.row.subtitle)
           .fontSize(12)
           .fontColor(this.storedSecondaryTextColor)
           .decoration({
@@ -138,10 +139,10 @@ struct BrowserLargeScreenDownloadPopupRow {
       if (this.hovered && this.hasHoverActions()) {
         Row({ space: 2 }) {
           if (this.row.leadingHoverAction.length > 0) {
-            this.buildHoverButton(this.row.leadingHoverAction)
+            this.buildHoverButton(true)
           }
           if (this.row.trailingHoverAction.length > 0) {
-            this.buildHoverButton(this.row.trailingHoverAction)
+            this.buildHoverButton(false)
           }
         }
         .flexShrink(0)
@@ -167,9 +168,9 @@ struct BrowserLargeScreenDownloadPopupRow {
   }
 
   @Builder
-  private buildHoverButton(action: string) {
+  private buildHoverButton(leading: boolean) {
     Button({ type: ButtonType.Circle }) {
-      SymbolGlyph(this.resolveHoverIcon(action))
+      SymbolGlyph(this.resolveHoverIcon(this.hoverAction(leading)))
         .fontSize(DOWNLOAD_ROW_HOVER_ICON_SIZE_VP)
         .fontColor([this.storedSecondaryTextColor])
     }
@@ -177,14 +178,20 @@ struct BrowserLargeScreenDownloadPopupRow {
     .height(DOWNLOAD_ROW_HOVER_BUTTON_SIZE_VP)
     .buttonStyle(ButtonStyleMode.TEXTUAL)
     .backgroundColor($r('sys.color.ohos_id_color_background_transparent'))
-    .accessibilityText(this.resolveHoverLabel(action))
+    .accessibilityText(this.resolveHoverLabel(this.hoverAction(leading)))
+    .bindTips(this.resolveHoverLabel(this.hoverAction(leading)))
     .onClick((): void => {
       this.swallowRowClick = true;
-      this.onAction(this.row, action);
+      this.onAction(this.row, this.hoverAction(leading));
       setTimeout((): void => {
         this.swallowRowClick = false;
       }, 0);
     })
+  }
+
+  // A reused row can change actions while the pointer stays over the same button.
+  private hoverAction(leading: boolean): string {
+    return leading ? this.row.leadingHoverAction : this.row.trailingHoverAction;
   }
 
   private hasHoverActions(): boolean {
@@ -192,6 +199,9 @@ struct BrowserLargeScreenDownloadPopupRow {
   }
 
   private resolveHoverIcon(action: string): Resource {
+    if (action === 'save_to_system') {
+      return $r('sys.symbol.arrow_clockwise');
+    }
     if (action === 'pause') {
       return $r('sys.symbol.pause_fill');
     }
@@ -201,13 +211,16 @@ struct BrowserLargeScreenDownloadPopupRow {
     if (action === 'open_location') {
       return $r('sys.symbol.folder');
     }
-    if (action === 'open_file') {
+    if (action === 'share_file') {
       return $r('sys.symbol.rectangle_and_arrowshape_turn_up_right');
     }
     return $r('sys.symbol.xmark');
   }
 
   private resolveHoverLabel(action: string): string {
+    if (action === 'save_to_system') {
+      return resolveAppResourceText($r('app.string.download_export_retry'));
+    }
     if (action === 'pause') {
       return resolveAppResourceText($r('app.string.browser_ui_browser_video_assistant_player_overlay_013'));
     }
@@ -217,8 +230,8 @@ struct BrowserLargeScreenDownloadPopupRow {
     if (action === 'open_location') {
       return resolveAppResourceText($r('app.string.browser_ui_browser_large_screen_download_popover_001'));
     }
-    if (action === 'open_file') {
-      return resolveAppResourceText($r('app.string.ui_open'));
+    if (action === 'share_file') {
+      return resolveAppResourceText($r('app.string.download_action_share_file'));
     }
     return resolveAppResourceText($r('app.string.settings_account_cancel'));
   }
@@ -448,6 +461,14 @@ struct BrowserLargeScreenDownloadPopupPanel {
 
   private performAction(row: DownloadRecentPopupRowState, action: string): void {
     const boundary = this.boundaryFor(row);
+    if (action === 'save_to_system') {
+      this.finishControl(
+        sharedDownloadRuntimeService.saveTaskToSystemDownloadsForBoundary(row.guid, boundary),
+        resolveAppResourceText($r('app.string.download_export_failed_short')),
+        false
+      );
+      return;
+    }
     if (action === 'pause') {
       this.finishControl(
         sharedDownloadRuntimeService.pauseTaskForBoundary(row.guid, boundary),
@@ -484,6 +505,14 @@ struct BrowserLargeScreenDownloadPopupPanel {
       this.finishControl(
         sharedDownloadRuntimeService.openFileForBoundary(row.guid, boundary),
         resolveAppResourceText($r('app.string.browser_ui_browser_download_management_screen_026')),
+        true
+      );
+      return;
+    }
+    if (action === 'share_file') {
+      this.finishControl(
+        sharedDownloadRuntimeService.shareFileForBoundary(row.guid, boundary),
+        resolveAppResourceText($r('app.string.download_share_failed')),
         true
       );
     }

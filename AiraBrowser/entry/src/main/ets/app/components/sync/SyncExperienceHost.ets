@@ -85,16 +85,22 @@ export struct SyncExperienceHost {
   private setupSelectionCommitted: boolean = false;
   @State private outcomeDialogTitle: ResourceStr = '';
   @State private outcomeDialogLines: ResourceStr[] = [];
+  @State private outcomeBookmarkDiagnostics: string = '';
   @State private outcomeDialogActionKind: string = 'confirm';
   private outcomeLinesDialogOpen: boolean = false;
   private outcomeLinesDialogController: CustomDialogController = new CustomDialogController({
     builder: SyncExperienceLinesDialog({
       title: $outcomeDialogTitle,
       lines: $outcomeDialogLines,
+      bookmarkDiagnostics: this.outcomeBookmarkDiagnostics,
       actionKind: $outcomeDialogActionKind,
       onRetry: () => {
         this.closeOutcomeLinesDialog();
         this.syncNow();
+      },
+      onPairAgain: () => {
+        this.closeOutcomeLinesDialog();
+        this.openPersonalServerManagement();
       },
       onChangeMethod: () => {
         this.closeOutcomeLinesDialog();
@@ -381,11 +387,8 @@ export struct SyncExperienceHost {
     if (this.isBusy || this.boundary.privacyMode === 'private') {
       return;
     }
-    if (remoteKind === 'self_hosted' && this.state.hasActiveProvider &&
-      this.state.goalOptions.some((option): boolean => option.id === 'self_hosted' && option.isSelected)) {
-      this.navigationCoordinator.openSyncPersonalServerConfig(
-        this.buildBoundary('sync_experience_personal_server')
-      );
+    if (remoteKind === 'self_hosted' && this.isPersonalServerActive()) {
+      this.openPersonalServerManagement();
       return;
     }
     this.isBusy = true;
@@ -394,7 +397,8 @@ export struct SyncExperienceHost {
       this.syncProgressController.begin(
         $r('app.string.settings_sync_changing'),
         $r('app.string.settings_sync_changing_detail'),
-        'sync'
+        'sync',
+        'indeterminate'
       );
     }
     sharedSyncExperienceCoordinator.requestGoalChange(remoteKind, confirmed, firstActivationItems)
@@ -558,14 +562,14 @@ export struct SyncExperienceHost {
         this.navigationCoordinator.openSyncWebdavConfig(
           this.buildBoundary('sync_experience_goal'),
           'active',
-          outcome.enableDefaultContent === true
+          outcome.activateAfterConfiguration === true
         );
         return;
       }
       if (outcome.remoteKind === 'self_hosted') {
         this.navigationCoordinator.openSyncPersonalServerConfig(
           this.buildBoundary('sync_experience_goal'),
-          outcome.enableDefaultContent === true
+          outcome.activateAfterConfiguration === true
         );
         return;
       }
@@ -606,6 +610,20 @@ export struct SyncExperienceHost {
       return;
     }
     this.showOutcomeOrDialog(outcome);
+  }
+
+  private isPersonalServerActive(): boolean {
+    return this.state.hasActiveProvider &&
+      this.state.goalOptions.some((option): boolean => option.id === 'self_hosted' && option.isSelected);
+  }
+
+  private openPersonalServerManagement(): void {
+    if (this.isBusy || this.boundary.privacyMode === 'private') {
+      return;
+    }
+    this.navigationCoordinator.openSyncPersonalServerConfig(
+      this.buildBoundary('sync_experience_personal_server')
+    );
   }
 
   private showFailureRecoveryDialog(outcome: SyncExperienceActionOutcome): void {
@@ -657,6 +675,13 @@ export struct SyncExperienceHost {
           }
         ]
       });
+      return;
+    }
+    const personalServerFailure = outcome.remoteKind === 'self_hosted' ||
+      (outcome.remoteKind === undefined && outcome.retryAction === 'sync' && this.isPersonalServerActive());
+    if (personalServerFailure && this.boundary.privacyMode !== 'private') {
+      // Re-selecting a previously paired server would retry the same saved credentials.
+      this.showMultipleOutcomeLines(outcome, outcome.retryAction === 'sync' ? 'retry_pair' : 'pair_change', true);
       return;
     }
     if (outcome.retryAction === 'sync' && outcome.remoteKind !== undefined) {
@@ -821,15 +846,21 @@ export struct SyncExperienceHost {
     return outcome.messageLines !== undefined && outcome.messageLines.length > 1;
   }
 
-  private showMultipleOutcomeLines(outcome: SyncExperienceActionOutcome, actionKind: string): boolean {
-    if (!this.hasMultipleOutcomeLines(outcome)) {
+  private showMultipleOutcomeLines(
+    outcome: SyncExperienceActionOutcome,
+    actionKind: string,
+    includeSingle: boolean = false
+  ): boolean {
+    const diagnostics = outcome.bookmarkDiagnostics ?? '';
+    if (!includeSingle && !this.hasMultipleOutcomeLines(outcome) && diagnostics.length === 0) {
       return false;
     }
-    const lines = outcome.messageLines !== undefined ? outcome.messageLines : [];
+    const lines = this.hasMultipleOutcomeLines(outcome) ? outcome.messageLines ?? [] : [outcome.message];
     this.outcomeDialogTitle = this.hasVisibleOutcomeTitle(outcome.title)
       ? outcome.title
       : $r('app.string.settings_sync_result_fallback');
     this.outcomeDialogLines = lines;
+    this.outcomeBookmarkDiagnostics = diagnostics;
     this.outcomeDialogActionKind = actionKind;
     if (!this.outcomeLinesDialogOpen) {
       this.outcomeLinesDialogOpen = true;
