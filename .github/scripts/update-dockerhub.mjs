@@ -2,7 +2,12 @@
 // Render the Docker Hub overview template and update the repository metadata.
 //
 // Usage: node update-dockerhub.mjs <image> <template> <description-file> <version> <source-sha> <updated-at>
-// Environment: DOCKERHUB_USERNAME (default lqyiwwx), DOCKERHUB_TOKEN (required)
+// Environment: DOCKERHUB_USERNAME (default lqyiwwx),
+//              DOCKERHUB_METADATA_TOKEN (preferred) or DOCKERHUB_TOKEN (required).
+//
+// NOTE: Docker Hub only lets a PAT with the "Read, Write & Delete" (admin-like)
+// scope PATCH repository metadata. A "Read & Write" PAT can push images but
+// receives HTTP 403 {"message":"access denied: insufficient scope"} here.
 import { readFileSync } from "node:fs";
 
 const [image, templatePath, descriptionPath, version, sourceSha, updatedAt] = process.argv.slice(2);
@@ -12,7 +17,7 @@ if (!image || !templatePath || !descriptionPath || !version || !sourceSha || !up
 }
 
 const username = (process.env.DOCKERHUB_USERNAME || "lqyiwwx").trim();
-const token = (process.env.DOCKERHUB_TOKEN || "").trim();
+const token = (process.env.DOCKERHUB_METADATA_TOKEN || process.env.DOCKERHUB_TOKEN || "").trim();
 if (!token) {
   console.error("DOCKERHUB_TOKEN is not set; cannot update the Docker Hub repository description.");
   process.exit(1);
@@ -91,6 +96,14 @@ if (!response || !response.ok) {
 const bodyText = await response.text();
 if (!response.ok) {
   console.error(`Docker Hub PATCH failed: HTTP ${response.status} ${bodyText.slice(0, 500)}`);
+  if (response.status === 403 && /insufficient scope/i.test(bodyText)) {
+    console.error(
+      "Hint: the token can authenticate but is not allowed to edit repository metadata. " +
+        "Create a Docker Hub Personal Access Token with the 'Read, Write & Delete' scope " +
+        "(or use the account password) and store it as the DOCKERHUB_METADATA_TOKEN secret; " +
+        "a 'Read & Write' token is sufficient for pushing images only.",
+    );
+  }
   process.exit(1);
 }
 
