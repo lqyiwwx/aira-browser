@@ -1,1 +1,1 @@
-Aira Browser 的单用户自托管同步服务端：书签、历史、个性化、书架、Page Push 与跨设备标签页（amd64/arm64）
+Aira Browser 单用户自托管同步服务端：书签/历史/书架/Page Push（amd64/arm64）
