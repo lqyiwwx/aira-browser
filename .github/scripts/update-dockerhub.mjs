@@ -47,8 +47,11 @@ if (!short) {
   process.exit(1);
 }
 const shortLength = [...short].length;
-if (shortLength > 100) {
-  console.error(`Short description is ${shortLength} characters; Docker Hub allows at most 100.`);
+// Docker Hub limits the short description to 100 UTF-8 BYTES, not characters
+// (CJK characters take 3 bytes each).
+const shortBytes = Buffer.byteLength(short, "utf8");
+if (shortBytes > 100) {
+  console.error(`Short description is ${shortBytes} UTF-8 bytes (${shortLength} characters); Docker Hub allows at most 100 bytes.`);
   process.exit(1);
 }
 
@@ -115,7 +118,7 @@ if (!response.ok) {
 console.log(`Docker Hub metadata updated for ${username}/${image} (auth=${authMode}, HTTP ${response.status})`);
 console.log(`  version: ${version}`);
 console.log(`  source: ${sourceSha}`);
-console.log(`  short description: ${shortLength} chars`);
+  console.log(`  short description: ${shortBytes} bytes / ${shortLength} chars`);
 console.log(`  full description: ${rendered.length} chars`);
 
 const verify = await fetch(`${apiBase}?_=${Date.now()}`, {
