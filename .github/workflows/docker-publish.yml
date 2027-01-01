@@ -2,9 +2,14 @@ name: Sync upstream and publish Personal Server image
 
 # Scheduled pipeline:
 #   1. merge upstream mason173/aira-browser main into this fork's main
-#   2. publish a new image version when services/personal-server changed (or force=true)
+#   2. publish a new image when services/personal-server changed (or force=true)
 #   3. record the published version/source in .github/dockerhub/state.json
 #   4. update the Docker Hub short + full description from .github/dockerhub/
+#
+# Image versions are NOT maintained by this workflow: the tag always equals the
+# "version" declared by the upstream services/personal-server/package.json. If
+# upstream changes the sources without bumping that version, the same version
+# tag (and latest) is re-pushed from the new source.
 #
 # The same workflow can be started manually from the Actions tab.
 
@@ -15,12 +20,12 @@ on:
   workflow_dispatch:
     inputs:
       force:
-        description: "Force a new image build even when upstream sources did not change"
+        description: "Force a rebuild and re-push even when upstream sources did not change"
         required: false
         type: boolean
         default: false
-      version:
-        description: "Optional explicit image version (for example 0.3.2); empty = automatic versioning"
+      prune_tags:
+        description: "Maintenance only: obsolete Docker Hub tags to delete after the description update, comma-separated (never latest or the current version)"
         required: false
         type: string
         default: ""
@@ -98,7 +103,6 @@ jobs:
         shell: bash
         env:
           FORCE_INPUT: ${{ inputs.force }}
-          INPUT_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
           read_state() {
@@ -125,19 +129,16 @@ jobs:
 
           FORCE="${FORCE_INPUT:-false}"
           PUBLISH=false
-          if [ "${CHANGED}" = "true" ] || [ "${FORCE}" = "true" ] || [ -n "${INPUT_VERSION:-}" ]; then
+          if [ "${CHANGED}" = "true" ] || [ "${FORCE}" = "true" ]; then
             PUBLISH=true
           fi
 
           if [ "${PUBLISH}" = "true" ]; then
-            if [ -n "${INPUT_VERSION:-}" ]; then
-              NEXT_VERSION="${INPUT_VERSION}"
-            else
-              NEXT_VERSION="$(node .github/scripts/next-image-version.mjs "${BASE_VERSION}" "${STATE_VERSION}")"
-            fi
+            # The developer's real version is authoritative; never invent one.
+            NEXT_VERSION="${BASE_VERSION}"
             SOURCE_SHA="${HEAD_SHA}"
             UPDATED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            echo "::notice::Publishing ${IMAGE_NAME}:${NEXT_VERSION} (base ${BASE_VERSION}, previous ${STATE_VERSION}, source ${SOURCE_SHA:0:7})"
+            echo "::notice::Publishing ${IMAGE_NAME}:${NEXT_VERSION} (upstream package version, previous published ${STATE_VERSION:-<none>}, source ${SOURCE_SHA:0:7})"
           else
             NEXT_VERSION="${STATE_VERSION}"
             SOURCE_SHA="${PUBLISHED_SHA:-${HEAD_SHA}}"
@@ -248,6 +249,7 @@ jobs:
         env:
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
           DOCKERHUB_METADATA_TOKEN: ${{ secrets.DOCKERHUB_METADATA_TOKEN }}
+          DOCKERHUB_PRUNE_TAGS: ${{ inputs.prune_tags }}
         run: |
           set -euo pipefail
           node .github/scripts/update-dockerhub.mjs \
