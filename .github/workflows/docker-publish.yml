@@ -1,26 +1,61 @@
-name: Publish Personal Server Image
+name: Sync upstream and publish Personal Server image
+
+# Scheduled pipeline:
+#   1. merge upstream mason173/aira-browser main into this fork's main
+#   2. publish a new image version when services/personal-server changed (or force=true)
+#   3. record the published version/source in .github/dockerhub/state.json
+#   4. update the Docker Hub short + full description from .github/dockerhub/
+#
+# The same workflow can be started manually from the Actions tab.
 
 on:
-  push:
-    tags:
-      - 'aira-personal-server-v*'
+  schedule:
+    # 19:17 UTC = 03:17 Asia/Shanghai (next day)
+    - cron: '17 19 * * *'
   workflow_dispatch:
     inputs:
-      version:
-        description: "Image tag (optional; default reads package.json version)"
+      force:
+        description: "Force a new image build even when upstream sources did not change"
         required: false
+        type: boolean
+        default: false
+      version:
+        description: "Optional explicit image version (for example 0.3.2); empty = automatic versioning"
+        required: false
+        type: string
         default: ""
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: docker-publish-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE_NAME: aira-personal-server
+  UPSTREAM_REPO: mason173/aira-browser
+  UPSTREAM_BRANCH: main
+  FORK_BRANCH: main
+  # Only changes under this path require rebuilding the image.
+  SOURCE_PATHS: services/personal-server
+  PACKAGE_JSON: services/personal-server/package.json
+  STATE_FILE: .github/dockerhub/state.json
+  TEMPLATE_FILE: .github/dockerhub/README.md
+  DESCRIPTION_FILE: .github/dockerhub/description.txt
+  DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME || 'lqyiwwx' }}
 
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
-      - name: Checkout
+      - name: Checkout fork branch
         uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: true
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -29,47 +64,188 @@ jobs:
           cache: npm
           cache-dependency-path: services/personal-server/package-lock.json
 
-      - name: Install and verify
-        working-directory: services/personal-server
+      - name: Sync fork branch with upstream
+        id: sync
+        shell: bash
         run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream "https://github.com/${UPSTREAM_REPO}.git" 2>/dev/null || git remote set-url upstream "https://github.com/${UPSTREAM_REPO}.git"
+          git fetch --no-tags upstream "${UPSTREAM_BRANCH}"
+          UPSTREAM_SHA="$(git rev-parse FETCH_HEAD)"
+          echo "upstreamSha=${UPSTREAM_SHA}" >> "$GITHUB_OUTPUT"
+          if git merge-base --is-ancestor "${UPSTREAM_SHA}" HEAD; then
+            echo "Upstream ${UPSTREAM_REPO}@${UPSTREAM_BRANCH} (${UPSTREAM_SHA:0:7}) is already merged into ${FORK_BRANCH}."
+            echo "merged=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Merging upstream ${UPSTREAM_REPO}@${UPSTREAM_BRANCH} (${UPSTREAM_SHA:0:7}) into ${FORK_BRANCH}..."
+            if ! git merge --no-edit -m "Merge upstream ${UPSTREAM_REPO}@${UPSTREAM_BRANCH} (${UPSTREAM_SHA:0:7}) into fork ${FORK_BRANCH}" "${UPSTREAM_SHA}"; then
+              echo "::error::Upstream merge produced conflicts. Resolve them manually on the fork branch; this workflow never force-pushes."
+              git merge --abort || true
+              exit 1
+            fi
+            echo "merged=true" >> "$GITHUB_OUTPUT"
+            git log --oneline -5
+            git push origin "HEAD:${FORK_BRANCH}"
+          fi
+
+      - name: Decide whether a new image must be published
+        id: decide
+        shell: bash
+        env:
+          FORCE_INPUT: ${{ inputs.force }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          read_state() {
+            node -e '
+              const fs = require("fs");
+              const state = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+              process.stdout.write(String(state[process.argv[2]] ?? ""));
+            ' "$STATE_FILE" "$1"
+          }
+          STATE_VERSION="$(read_state version)"
+          PUBLISHED_SHA="$(read_state publishedSource)"
+          STATE_UPDATED_AT="$(read_state updatedAt)"
+          HEAD_SHA="$(git rev-parse HEAD)"
+          BASE_VERSION="$(node -p "require('./${PACKAGE_JSON}').version")"
+          echo "State version: ${STATE_VERSION}; last published source: ${PUBLISHED_SHA:-<none>}; fork HEAD: ${HEAD_SHA}; upstream package version: ${BASE_VERSION}"
+
+          CHANGED=true
+          if [ -n "${PUBLISHED_SHA}" ] && git cat-file -e "${PUBLISHED_SHA}^{commit}" 2>/dev/null; then
+            if git diff --quiet "${PUBLISHED_SHA}" "${HEAD_SHA}" -- "${SOURCE_PATHS}"; then
+              CHANGED=false
+            fi
+          fi
+          echo "sourceChanged=${CHANGED}" >> "$GITHUB_OUTPUT"
+
+          FORCE="${FORCE_INPUT:-false}"
+          PUBLISH=false
+          if [ "${CHANGED}" = "true" ] || [ "${FORCE}" = "true" ] || [ -n "${INPUT_VERSION:-}" ]; then
+            PUBLISH=true
+          fi
+
+          if [ "${PUBLISH}" = "true" ]; then
+            if [ -n "${INPUT_VERSION:-}" ]; then
+              NEXT_VERSION="${INPUT_VERSION}"
+            else
+              NEXT_VERSION="$(node .github/scripts/next-image-version.mjs "${BASE_VERSION}" "${STATE_VERSION}")"
+            fi
+            SOURCE_SHA="${HEAD_SHA}"
+            UPDATED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "::notice::Publishing ${IMAGE_NAME}:${NEXT_VERSION} (base ${BASE_VERSION}, previous ${STATE_VERSION}, source ${SOURCE_SHA:0:7})"
+          else
+            NEXT_VERSION="${STATE_VERSION}"
+            SOURCE_SHA="${PUBLISHED_SHA:-${HEAD_SHA}}"
+            UPDATED_AT="${STATE_UPDATED_AT}"
+            echo "::notice::No source change under ${SOURCE_PATHS}; skipping build and keeping ${IMAGE_NAME}:${NEXT_VERSION}. Dispatch with force=true to rebuild anyway."
+          fi
+          if ! printf '%s' "${NEXT_VERSION}" | grep -Eq '^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$'; then
+            echo "::error::Invalid image version: ${NEXT_VERSION}"
+            exit 1
+          fi
+          {
+            echo "publish=${PUBLISH}"
+            echo "version=${NEXT_VERSION}"
+            echo "sourceSha=${SOURCE_SHA}"
+            echo "updatedAt=${UPDATED_AT}"
+            echo "baseVersion=${BASE_VERSION}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Pre-build checks (personal-server)
+        if: steps.decide.outputs.publish == 'true'
+        working-directory: services/personal-server
+        shell: bash
+        run: |
+          set -euo pipefail
           npm ci
           npm run check
           npm run check:history-limits
 
-      - name: Derive image version
-        id: version
-        run: |
-          input="${{ github.event.inputs.version }}"
-          if [ -n "$input" ]; then
-            version="$input"
-          elif [[ "$GITHUB_REF_NAME" == aira-personal-server-v* ]]; then
-            version="${GITHUB_REF_NAME#aira-personal-server-v}"
-          else
-            version="$(node -p "require('./services/personal-server/package.json').version")"
-          fi
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
-      
       - name: Set up QEMU
+        if: steps.decide.outputs.publish == 'true'
         uses: docker/setup-qemu-action@v3
-      
+
       - name: Set up Docker Buildx
+        if: steps.decide.outputs.publish == 'true'
         uses: docker/setup-buildx-action@v3
 
+      - name: Check Docker Hub credentials
+        if: steps.decide.outputs.publish == 'true'
+        shell: bash
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -z "${DOCKERHUB_TOKEN}" ]; then
+            echo "::error::Repository secret DOCKERHUB_TOKEN is not set. Add a Docker Hub access token (Read & Write) under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
       - name: Login to Docker Hub
+        if: steps.decide.outputs.publish == 'true'
         uses: docker/login-action@v3
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          username: ${{ env.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Build and push image
+      - name: Build and push multi-arch image
+        if: steps.decide.outputs.publish == 'true'
         uses: docker/build-push-action@v6
         with:
           context: ./services/personal-server
           file: ./services/personal-server/Dockerfile
-          push: true
           platforms: linux/amd64,linux/arm64
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          push: true
           tags: |
-            ${{ secrets.DOCKERHUB_USERNAME }}/aira-personal-server:${{ steps.version.outputs.version }}
-            ${{ secrets.DOCKERHUB_USERNAME }}/aira-personal-server:latest
+            ${{ env.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:${{ steps.decide.outputs.version }}
+            ${{ env.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:latest
+          labels: |
+            org.opencontainers.image.title=aira-personal-server
+            org.opencontainers.image.description=Single-owner, self-hosted sync server for Aira Browser
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.decide.outputs.version }}
+            org.opencontainers.image.revision=${{ steps.decide.outputs.sourceSha }}
+            org.opencontainers.image.licenses=GPL-3.0-only
+          cache-from: type=gha,scope=aira-personal-server
+          cache-to: type=gha,mode=max,scope=aira-personal-server
+
+      - name: Record published image state
+        if: steps.decide.outputs.publish == 'true'
+        shell: bash
+        env:
+          NEXT_VERSION: ${{ steps.decide.outputs.version }}
+          SOURCE_SHA: ${{ steps.decide.outputs.sourceSha }}
+          UPDATED_AT: ${{ steps.decide.outputs.updatedAt }}
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("fs");
+            const state = {
+              image: process.env.IMAGE_NAME,
+              version: process.env.NEXT_VERSION,
+              publishedSource: process.env.SOURCE_SHA,
+              updatedAt: process.env.UPDATED_AT,
+            };
+            fs.writeFileSync(process.argv[1], JSON.stringify(state, null, 2) + "\n");
+          ' "$STATE_FILE"
+          git add "$STATE_FILE"
+          if git diff --cached --quiet; then
+            echo "State file already up to date."
+          else
+            git commit -m "chore(docker): publish ${IMAGE_NAME}:${NEXT_VERSION} from ${SOURCE_SHA:0:7} [skip ci]"
+            git fetch origin "${FORK_BRANCH}"
+            git rebase "origin/${FORK_BRANCH}"
+            git push origin "HEAD:${FORK_BRANCH}"
+          fi
+
+      - name: Update Docker Hub description
+        if: steps.decide.outputs.version != ''
+        shell: bash
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          node .github/scripts/update-dockerhub.mjs \
+            "$IMAGE_NAME" "$TEMPLATE_FILE" "$DESCRIPTION_FILE" \
+            "${{ steps.decide.outputs.version }}" "${{ steps.decide.outputs.sourceSha }}" "${{ steps.decide.outputs.updatedAt }}"
