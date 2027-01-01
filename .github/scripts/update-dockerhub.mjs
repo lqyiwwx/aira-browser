@@ -3,7 +3,10 @@
 //
 // Usage: node update-dockerhub.mjs <image> <template> <description-file> <version> <source-sha> <updated-at>
 // Environment: DOCKERHUB_USERNAME (default lqyiwwx),
-//              DOCKERHUB_METADATA_TOKEN (preferred) or DOCKERHUB_TOKEN (required).
+//              DOCKERHUB_METADATA_TOKEN (preferred) or DOCKERHUB_TOKEN (required),
+//              DOCKERHUB_PRUNE_TAGS (optional, comma-separated obsolete tags to delete
+//              after the metadata update succeeds; "latest" and the current version
+//              are never deleted).
 //
 // NOTE: Docker Hub only lets a PAT with the "Read, Write & Delete" (admin-like)
 // scope PATCH repository metadata. A "Read & Write" PAT can push images but
@@ -61,6 +64,7 @@ async function patch(headers) {
 
 let response = null;
 let authMode = "none";
+let jwtToken = "";
 try {
   const login = await fetch("https://hub.docker.com/v2/users/login/", {
     method: "POST",
@@ -70,6 +74,7 @@ try {
   if (login.ok) {
     const data = await login.json();
     if (data && data.token) {
+      jwtToken = data.token;
       response = await patch({ Authorization: `JWT ${data.token}` });
       authMode = "JWT";
     }
@@ -99,7 +104,7 @@ if (!response.ok) {
   if (response.status === 403 && /insufficient scope/i.test(bodyText)) {
     console.error(
       "Hint: the token can authenticate but is not allowed to edit repository metadata. " +
-        "Create a Docker Hub Personal Access Token with the 'Read, Write & Delete' scope " +
+        "Create a Docker Hub Personal Access Token with the 'Repo Read, Write, Delete' scope " +
         "(or use the account password) and store it as the DOCKERHUB_METADATA_TOKEN secret; " +
         "a 'Read & Write' token is sufficient for pushing images only.",
     );
@@ -128,4 +133,42 @@ if (verify.ok) {
   }
 } else {
   console.log(`  readback skipped: HTTP ${verify.status}`);
+}
+
+// Optional one-off maintenance: delete obsolete tags (for example tags created by
+// an older versioning scheme). Disabled unless DOCKERHUB_PRUNE_TAGS is non-empty.
+const pruneRaw = (process.env.DOCKERHUB_PRUNE_TAGS || "").trim();
+if (pruneRaw) {
+  const basic = Buffer.from(`${username}:${token}`, "utf8").toString("base64");
+  const authHeaders = jwtToken
+    ? [{ Authorization: `JWT ${jwtToken}` }, { Authorization: `Basic ${basic}` }]
+    : [{ Authorization: `Basic ${basic}` }];
+  const wanted = [...new Set(pruneRaw.split(",").map((t) => t.trim()).filter(Boolean))];
+  let pruneFailed = false;
+  for (const tag of wanted) {
+    if (tag === "latest" || tag === version) {
+      console.log(`  prune: refusing to delete protected tag ${tag}`);
+      pruneFailed = true;
+      continue;
+    }
+    const url = `${apiBase}tags/${encodeURIComponent(tag)}/`;
+    let result = null;
+    for (const headers of authHeaders) {
+      result = await fetch(url, {
+        method: "DELETE",
+        headers: { Accept: "application/json", ...headers },
+      });
+      if (result.status !== 401 && result.status !== 403) break;
+    }
+    if (result.status === 200 || result.status === 202 || result.status === 204) {
+      console.log(`  prune: deleted tag ${tag} (HTTP ${result.status})`);
+    } else if (result.status === 404) {
+      console.log(`  prune: tag ${tag} already absent (HTTP 404)`);
+    } else {
+      const text = await result.text().catch(() => "");
+      console.error(`  prune: failed to delete tag ${tag}: HTTP ${result.status} ${text.slice(0, 300)}`);
+      pruneFailed = true;
+    }
+  }
+  if (pruneFailed) process.exit(1);
 }
