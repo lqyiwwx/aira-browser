@@ -80,7 +80,7 @@ docker exec aira-personal-server cat /data/setup-code
 ## 标签与自动更新
 
 - `{{VERSION}}`：当前发布的版本标签；`latest` 始终指向最新一次成功发布的镜像。
-- 版本号规则：上游 `services/personal-server/package.json` 的版本高于当前镜像版本时采用上游版本，否则在当前版本上递增 patch。
-- 自动化：GitHub Actions 每天定时（北京时间约 03:17）把上游 `mason173/aira-browser` 的 `main` 合并进本 fork，仅当 `services/personal-server` 有变化时重新构建并推送；也可以在 Actions 页面手动触发 `workflow_dispatch`，勾选 `force` 可强制重建，填写 `version` 可指定版本号。
+- 版本号规则：镜像标签直接采用上游 `services/personal-server/package.json` 中开发者声明的 `version`（当前为 `{{VERSION}}`），本仓库不自行维护或递增版本号。上游源码有变化但未提升版本号时，会以同一版本标签重新构建并推送，`latest` 同步指向新镜像。
+- 自动化：GitHub Actions 每天定时（北京时间约 03:17）把上游 `mason173/aira-browser` 的 `main` 合并进本 fork，仅当 `services/personal-server` 有变化时重新构建并推送；也可以在 Actions 页面手动触发 `workflow_dispatch`，勾选 `force` 可按当前源码强制重建并重推真实版本（维护用 `prune_tags` 可清理废弃标签，不会删除 `latest` 与当前版本）。
 - 合并冲突时工作流会失败并停止，不会强制覆盖 fork 分支，需要人工解决后重跑。
 - 本镜像由 fork 自动构建，与上游作者无关；许可证沿用上游 GPL-3.0-only。
